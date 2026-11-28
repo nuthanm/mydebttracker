@@ -154,10 +154,10 @@ export default function SecurityOnboardingClient({ user }) {
             {error && <p className="mt-3 text-xs text-danger">{error}</p>}
 
             <div className="onboard-actions">
-              <button type="button" onClick={beginMfa} disabled={loading} className="btn-primary px-4 py-2.5 rounded-lg text-sm font-medium">
+              <button type="button" onClick={beginMfa} disabled={loading} className="btn-primary btn-lg">
                 {loading ? 'Starting…' : 'Enable MFA now'}
               </button>
-              <button type="button" onClick={skipFor7Days} disabled={loading} className="btn-ghost px-4 py-2.5 rounded-lg text-sm">
+              <button type="button" onClick={skipFor7Days} disabled={loading} className="btn-ghost btn-lg">
                 Remind me in 7 days
               </button>
             </div>
@@ -179,8 +179,8 @@ export default function SecurityOnboardingClient({ user }) {
             />
             {error && <p className="mt-3 text-xs text-danger">{error}</p>}
             <div className="onboard-actions">
-              <button type="button" onClick={() => setStep('choice')} className="btn-ghost px-4 py-2.5 rounded-lg text-sm">Back</button>
-              <button type="button" onClick={verifyMfa} disabled={loading} className="btn-primary px-4 py-2.5 rounded-lg text-sm font-medium">
+              <button type="button" onClick={() => setStep('choice')} className="btn-ghost btn-lg">Back</button>
+              <button type="button" onClick={verifyMfa} disabled={loading} className="btn-primary btn-lg">
                 {loading ? 'Verifying…' : 'Verify and finish'}
               </button>
             </div>

@@ -54,13 +54,13 @@ export default function SecurityActivityClient() {
   };
 
   return (
-    <div className="px-4 md:px-8 py-5 md:py-6 max-w-6xl mx-auto w-full">
+    <div className="px-4 md:px-8 py-5 md:py-8 max-w-6xl mx-auto w-full">
       <div className="mb-4">
-        <h1 className="text-2xl md:text-3xl font-medium tracking-tight mb-1">Security Activity</h1>
-        <p className="text-sm text-ink-soft">Review sign-in and security actions on your account.</p>
+        <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight mb-1">Security activity</h1>
+        <p className="text-sm text-ink-mute">Review sign-in and security actions on your account.</p>
       </div>
 
-      <div className="bg-paper-card border border-edge rounded-2xl p-4 mb-4">
+      <div className="card p-3 mb-4">
         <div className="grid md:grid-cols-[1fr_180px_120px] gap-3">
           <input
             value={queryInput}
@@ -74,20 +74,20 @@ export default function SecurityActivityClient() {
             <option value="success">Success</option>
             <option value="failed">Failed</option>
           </select>
-          <button onClick={applySearch} className="btn-primary rounded-lg text-sm px-3 py-2">Search</button>
+          <button onClick={applySearch} className="btn-primary btn-md">Search</button>
         </div>
       </div>
 
-      <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-paper-tint text-ink-soft text-xs uppercase tracking-wide">
+          <table className="data-table min-w-full !text-sm">
+            <thead>
               <tr>
-                <th className="text-left px-4 py-3">Time</th>
-                <th className="text-left px-4 py-3">Event</th>
-                <th className="text-left px-4 py-3">Status</th>
-                <th className="text-left px-4 py-3">IP Address</th>
-                <th className="text-left px-4 py-3">Device</th>
+                <th className="!px-4">Time</th>
+                <th className="!px-4">Event</th>
+                <th className="!px-4">Status</th>
+                <th className="!px-4">IP Address</th>
+                <th className="!px-4">Device</th>
               </tr>
             </thead>
             <tbody>
@@ -105,11 +105,11 @@ export default function SecurityActivityClient() {
                 </tr>
               ) : (
                 events.map((event, index) => (
-                  <tr key={`${event.created_at}-${index}`} className="border-t border-edge">
+                  <tr key={`${event.created_at}-${index}`}>
                     <td className="px-4 py-3 text-xs text-ink-soft">{new Date(event.created_at).toLocaleString()}</td>
                     <td className="px-4 py-3">{formatEvent(event.event_type)}</td>
                     <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${event.status === 'failed' ? 'bg-danger-soft text-danger' : 'bg-mint-50 text-mint-600'}`}>
+                      <span className={`badge capitalize ${event.status === 'failed' ? 'bg-danger/10 text-danger' : 'bg-mint-50 text-mint-700'}`}>
                         {event.status}
                       </span>
                     </td>
@@ -128,14 +128,14 @@ export default function SecurityActivityClient() {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || loading}
-              className="text-xs px-3 py-2 rounded-lg border border-edge disabled:opacity-50"
+              className="btn-ghost btn-sm"
             >
               Previous
             </button>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages || loading}
-              className="text-xs px-3 py-2 rounded-lg border border-edge disabled:opacity-50"
+              className="btn-ghost btn-sm"
             >
               Next
             </button>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Shell from '@/components/Shell';
+import Icon from '@/components/Icon';
 import { toast } from '@/components/Toast';
 import { appConfirm } from '@/components/ConfirmDialog';
 import { exportDebtWorkbook } from '@/lib/export';
@@ -306,9 +307,13 @@ export default function DebtDetailClient({
   if (loading) {
     return (
       <DetailFrame readOnly={readOnly} user={user}>
-        <div className="p-5 space-y-3">
-          <div className="h-6 w-40 bg-paper-tint rounded animate-pulse" />
-          <div className="h-32 bg-paper-tint rounded-2xl animate-pulse" />
+        <div className="px-4 md:px-8 py-6 md:py-8 max-w-6xl mx-auto w-full space-y-4" aria-busy="true">
+          <div className="skeleton h-4 w-24" />
+          <div className="skeleton h-8 w-64" />
+          <div className="skeleton h-44 w-full rounded-3xl" />
+          <div className="grid lg:grid-cols-[1.6fr,1fr] gap-5">
+            <div className="skeleton h-64" /><div className="skeleton h-64" />
+          </div>
         </div>
       </DetailFrame>
     );
@@ -317,7 +322,11 @@ export default function DebtDetailClient({
   if (!debt) {
     return (
       <DetailFrame readOnly={readOnly} user={user}>
-        <div className="p-5 text-center text-ink-mute">Debt not found.</div>
+        <div className="px-4 py-24 text-center">
+          <p className="text-lg font-semibold">Debt not found</p>
+          <p className="text-sm text-ink-mute mt-1">It may have been deleted.</p>
+          {!readOnly && <Link href="/debts" className="btn-ghost btn-md mt-5">Back to all debts</Link>}
+        </div>
       </DetailFrame>
     );
   }
@@ -376,442 +385,128 @@ export default function DebtDetailClient({
 ━━━━━━━━━━━━━━━━━━━━━━━
 via My Debt Tracker`;
 
-  // Bar chart data for monthly breakdown (last 6 months)
-  const barMaxVal = Math.max(Number(debt.principal), Number(debt.total_paid || 0), 1);
+  const borrowedTotal = Number(debt.principal || 0) + totalTopupAmount;
+  const repaidPct = borrowedTotal > 0 ? Math.min(100, Math.round((principalPaid / borrowedTotal) * 100)) : 0;
+  const breakdown = [
+    { label: 'Current principal', val: Number(debt.current_principal), color: 'bg-danger' },
+    { label: 'Unpaid interest', val: unpaidInterest, color: 'bg-honey-600' },
+    { label: 'Principal paid', val: principalPaid, color: 'bg-mint-600' },
+    { label: 'Interest paid', val: interestPaid, color: 'bg-sky-600' },
+    { label: 'Borrowed later', val: totalTopupAmount, color: 'bg-plum-600' },
+  ];
+  const breakdownMax = Math.max(1, ...breakdown.map((b) => b.val));
+  const unpaidRangeNote = debt.interest_start_month && debt.interest_to_month
+    ? `${fmtMonthYear(debt.interest_start_month)} – ${fmtMonthYear(debt.interest_to_month)} · ${months} mo`
+    : debt.interest_start_month
+      ? `Starts ${fmtMonthYear(debt.interest_start_month)}`
+      : 'Nothing accrued yet';
 
   return (
     <DetailFrame readOnly={readOnly} user={user}>
-      <div className="px-4 md:px-8 py-5 md:py-6 max-w-3xl mx-auto w-full space-y-5">
+      <div className="px-4 md:px-8 py-5 md:py-8 max-w-6xl mx-auto w-full space-y-5">
+        <Link href={readOnly ? backHref : '/debts'} className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-mute hover:text-ink">
+          <Icon name="arrow-left" size={14} /> {readOnly ? 'Back to debts' : 'All debts'}
+        </Link>
+
         {readOnly && (
-          <>
-            <Link href={backHref} className="text-xs text-ink-soft inline-block">← Back to debts</Link>
-            <div className="rounded-xl border border-edge bg-paper-tint px-4 py-3">
-              <p className="text-sm font-medium">View only</p>
-              <p className="text-xs text-ink-soft mt-1">These details match the owner&apos;s record. Changes are turned off.</p>
+          <div className="callout callout-info">
+            <Icon name="shield" size={17} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-ink">View only</p>
+              <p className="text-xs mt-0.5">These details match the owner&apos;s record. Changes are turned off.</p>
             </div>
-          </>
+          </div>
         )}
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
+        {/* ── Header ── */}
+        <header className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-medium">{debt.lender_name}</h1>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColor(debt.status)}`}>
-                {statusLabel(debt.status)}
-              </span>
-              {debt.category && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-sky-50 text-sky-600">
-                  {debt.category}
-                </span>
-              )}
-              {debt.instrument_tag && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700">
-                  {instrumentTagLabel(debt.instrument_tag)}
-                </span>
-              )}
-              {debt.priority != null && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-plum-50 text-plum-600">
-                  P{debt.priority}
-                </span>
-              )}
-              {debt.group_person_name && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-teal-50 text-teal-700">
-                  Group: {debt.group_person_name}
-                </span>
-              )}
+              <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight">{debt.lender_name}</h1>
+              <span className={`badge ${statusColor(debt.status)}`}>{statusLabel(debt.status)}</span>
             </div>
-            <p className="text-xs text-ink-mute mt-1">
-              Since {fmtDate(debt.start_date)}
-              {debt.target_date ? ` · Target: ${fmtDate(debt.target_date)}` : ''}
-              {debt.notes ? ` · ${debt.notes}` : ''}
-            </p>
+            <div className="flex items-center gap-1.5 flex-wrap mt-2">
+              {debt.category && <span className="badge bg-sky-50 text-sky-700">{debt.category}</span>}
+              {debt.instrument_tag && <span className="badge bg-honey-50 text-honey-700">{instrumentTagLabel(debt.instrument_tag)}</span>}
+              {debt.priority != null && <span className="badge bg-plum-50 text-plum-700"><Icon name="flag" size={10} strokeWidth={2.2} />P{debt.priority}</span>}
+              {debt.group_person_name && <span className="badge bg-teal-50 text-teal-700"><Icon name="users" size={11} />{debt.group_person_name}</span>}
+              <span className="text-xs text-ink-mute ml-1">
+                Since {fmtDate(debt.start_date)}{debt.target_date ? ` · Target ${fmtDate(debt.target_date)}` : ''}
+              </span>
+            </div>
+            {debt.notes && <p className="text-sm text-ink-soft mt-2 max-w-2xl">{debt.notes}</p>}
           </div>
+
           {!readOnly && (
-          <div className="flex gap-2">
-            {/* Edit button */}
-            <button onClick={() => setShowEdit(v => !v)}
-              className="w-9 h-9 rounded-xl border border-edge flex items-center justify-center text-ink-soft hover:bg-paper-tint transition"
-              title="Edit debt">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-              </svg>
-            </button>
-            <button onClick={handleShare}
-              className="w-9 h-9 rounded-xl border border-edge flex items-center justify-center text-ink-soft hover:bg-paper-tint transition"
-              title="Share as image">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-              </svg>
-            </button>
-            <button onClick={handleCopyShareImage}
-              className="w-9 h-9 rounded-xl border border-edge flex items-center justify-center text-ink-soft hover:bg-paper-tint transition"
-              title="Copy summary as image">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </button>
-            <button
-              onClick={() => {
-                try {
-                  exportDebtWorkbook({ debt, payments });
-                  toast('Debt export ready.');
-                } catch (err) {
-                  toast('Could not export debt.', 'error');
-                }
-              }}
-              className="w-9 h-9 rounded-xl border border-edge flex items-center justify-center text-ink-soft hover:bg-paper-tint transition"
-              title="Export Excel"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" />
-              </svg>
-            </button>
-            <button onClick={handleDeleteDebt}
-              className="w-9 h-9 rounded-xl border border-edge flex items-center justify-center text-danger hover:bg-danger/10 transition"
-              title="Delete debt">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-              </svg>
-            </button>
-          </div>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button onClick={() => { setShowForm(v => !v); setShowEdit(false); }} className="btn-primary btn-md" aria-expanded={showForm}>
+                <Icon name={showForm ? 'x' : 'plus'} size={15} strokeWidth={2.2} />
+                {showForm ? 'Close' : 'Record entry'}
+              </button>
+              {debt.status === 'active' && (
+                <button onClick={handleMarkCleared} className="btn-ghost btn-md">
+                  <Icon name="check" size={15} /> Mark cleared
+                </button>
+              )}
+              <div className="flex items-center gap-1.5" role="group" aria-label="More actions">
+                <button onClick={() => { setShowEdit(v => !v); setShowForm(false); }} className="icon-btn" title="Edit debt" aria-label="Edit debt" aria-expanded={showEdit}>
+                  <Icon name="edit" size={16} />
+                </button>
+                <button onClick={handleShare} className="icon-btn" title="Share as image" aria-label="Share as image">
+                  <Icon name="share" size={16} />
+                </button>
+                <button onClick={handleCopyShareImage} className="icon-btn" title="Copy summary as image" aria-label="Copy summary as image">
+                  <Icon name="copy" size={16} />
+                </button>
+                <button
+                  onClick={() => {
+                    try {
+                      exportDebtWorkbook({ debt, payments });
+                      toast('Debt export ready.');
+                    } catch (err) {
+                      toast('Could not export debt.', 'error');
+                    }
+                  }}
+                  className="icon-btn"
+                  title="Export Excel"
+                  aria-label="Export Excel"
+                >
+                  <Icon name="download" size={16} />
+                </button>
+                <button onClick={handleDeleteDebt} className="icon-btn is-danger" title="Delete debt" aria-label="Delete debt">
+                  <Icon name="trash" size={16} />
+                </button>
+              </div>
+            </div>
           )}
-        </div>
+        </header>
 
         {debt.urgency_status !== 'none' && (
-          <div className={`rounded-2xl border px-4 py-3 ${debt.urgency_status === 'overdue' ? 'bg-danger/10 border-danger/20 text-danger' : 'bg-honey-50 border-honey-600/20 text-honey-600'}`}>
-            <p className="text-sm font-medium">{debt.urgency_message}</p>
-            <p className="text-xs mt-1">
-              Target date: {fmtDate(debt.target_date)}.{readOnly ? '' : ' Update the target or clear the debt to remove this alert.'}
-            </p>
-          </div>
-        )}
-
-        {/* Edit debt form */}
-        {!readOnly && showEdit && (
-          <form onSubmit={handleEditSubmit}
-            className="bg-paper-card border border-edge rounded-2xl p-4 space-y-4 anim-fade">
-            <h3 className="text-sm font-medium">Edit debt details</h3>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
-                <label className="block text-xs text-ink-soft mb-1.5">Lender name<span className="text-danger ml-0.5">*</span></label>
-                <input type="text" value={eForm.lender_name}
-                  onChange={e => setE('lender_name', e.target.value)} required className="field-input" />
-              </div>
-              <div>
-                <label className="block text-xs text-ink-soft mb-1.5">Principal amount<span className="text-danger ml-0.5">*</span></label>
-                <input type="number" inputMode="decimal" min="0.01" step="0.01"
-                  value={eForm.principal}
-                  onChange={e => setE('principal', e.target.value)} required className="field-input" />
-              </div>
-              <div>
-                <label className="block text-xs text-ink-soft mb-1.5">Monthly interest rate (%)<span className="text-danger ml-0.5">*</span></label>
-                <input type="number" inputMode="decimal" min="0" step="0.01"
-                  value={eForm.interest_rate}
-                  onChange={e => setE('interest_rate', e.target.value)} required className="field-input" />
-                <p className="text-[10px] text-ink-mute mt-1">New rate will be applied from the selected month onward. Older pending interest stays unchanged.</p>
-              </div>
-              <div>
-                <label className="block text-xs text-ink-soft mb-1.5">Group person name <span className="text-ink-mute">(optional)</span></label>
-                <input type="text" value={eForm.group_person_name}
-                  onChange={e => setE('group_person_name', e.target.value)} className="field-input" />
-              </div>
-              <div>
-                <label className="block text-xs text-ink-soft mb-1.5">New rate effective from</label>
-                <input
-                  type="month"
-                  value={eForm.rate_effective_month}
-                  min={debt?.start_date?.slice(0, 7)}
-                  max={currentMonth}
-                  onChange={e => setE('rate_effective_month', e.target.value)}
-                  className="field-input"
-                />
-              </div>
-              <div>
-               <label className="block text-xs text-ink-soft mb-1.5">Category <span className="text-ink-mute">(optional)</span></label>
-               <input type="text" value={eForm.category}
-                 onChange={e => setE('category', e.target.value)} className="field-input" />
-              </div>
-              <div>
-               <label className="block text-xs text-ink-soft mb-1.5">Debt tag <span className="text-ink-mute">(optional)</span></label>
-               <select value={eForm.instrument_tag}
-                 onChange={e => setE('instrument_tag', e.target.value)} className="field-input">
-                 {INSTRUMENT_TAG_OPTIONS.map((option) => (
-                   <option key={option.value || 'blank'} value={option.value}>{option.label}</option>
-                 ))}
-               </select>
-              </div>
-              <div>
-               <label className="block text-xs text-ink-soft mb-1.5">Priority <span className="text-ink-mute">(optional)</span></label>
-               <input type="number" inputMode="numeric" min="1" max="10" step="1" value={eForm.priority}
-                 onChange={e => setE('priority', e.target.value)} className="field-input" />
-              </div>
-              <div>
-               <label className="block text-xs text-ink-soft mb-1.5">Target date <span className="text-ink-mute">(optional)</span></label>
-               <input type="date" value={eForm.target_date}
-                 onChange={e => setE('target_date', e.target.value)} className="field-input" />
-              </div>
-              <div className="col-span-2">
-                <label className="block text-xs text-ink-soft mb-1.5">Notes <span className="text-ink-mute">(optional)</span></label>
-                <input type="text" value={eForm.notes}
-                  onChange={e => setE('notes', e.target.value)} className="field-input" />
-              </div>
-              <div className="col-span-2">
-                <label className="block text-xs text-ink-soft mb-1.5">Monthly EMI <span className="text-ink-mute">(optional — for loans)</span></label>
-                <input type="number" inputMode="numeric" min="1" step="1"
-                  placeholder="e.g. 5000"
-                  value={eForm.emi_amount}
-                  onChange={e => setE('emi_amount', e.target.value)} className="field-input" />
-                <p className="text-[10px] text-ink-mute mt-1">Set a fixed monthly EMI to track how your outstanding reduces each month.</p>
-              </div>
+          <div className={`callout ${debt.urgency_status === 'overdue' ? 'callout-danger' : 'callout-warn'}`}>
+            <Icon name={debt.urgency_status === 'overdue' ? 'alert' : 'clock'} size={17} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold">{debt.urgency_message}</p>
+              <p className="text-xs mt-0.5 opacity-90">
+                Target date: {fmtDate(debt.target_date)}.{readOnly ? '' : ' Update the target or clear the debt to remove this alert.'}
+              </p>
             </div>
-
-            {eError && <p className="text-xs text-danger">{eError}</p>}
-
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setShowEdit(false)}
-                className="btn-ghost flex-1 py-2 rounded-lg text-sm">Cancel</button>
-              <button type="submit" disabled={eSaving}
-                className="btn-primary flex-1 py-2 rounded-lg text-sm font-medium">
-                {eSaving ? 'Saving…' : 'Save changes'}
-              </button>
-            </div>
-          </form>
+          </div>
         )}
 
-        {/* Stats grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Total borrowed</p>
-            <p className="text-base font-medium mt-1">{inr(debt.principal)}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Current principal</p>
-            <p className="text-base font-medium mt-1">{inr(debt.current_principal)}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Borrowed later</p>
-            <p className="text-base font-medium mt-1 text-plum-600">{inr(totalTopupAmount)}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Monthly interest</p>
-            <p className="text-base font-medium mt-1 text-danger">{inr(monthly)}</p>
-            <p className="text-[10px] text-ink-mute">{debt.interest_rate}% /month</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Principal paid since borrowing</p>
-            <p className="text-base font-medium mt-1 text-mint-600">{inr(principalPaid)}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Interest paid since borrowing</p>
-            <p className="text-base font-medium mt-1 text-sky-600">{inr(interestPaid)}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Group person</p>
-            <p className="text-base font-medium mt-1">{debt.group_person_name || '—'}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Category</p>
-            <p className="text-base font-medium mt-1">{debt.category || '—'}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Debt tag</p>
-            <p className="text-base font-medium mt-1">{instrumentTagLabel(debt.instrument_tag) || '—'}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Priority</p>
-            <p className="text-base font-medium mt-1">{debt.priority != null ? `P${debt.priority}` : '—'}</p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Unpaid interest</p>
-            <p className="text-base font-medium mt-1 text-danger">{inr(unpaidInterest)}</p>
-            <p className="text-[10px] text-ink-mute">
-              {debt.interest_start_month && debt.interest_to_month
-                ? `${fmtMonthYear(debt.interest_start_month)} – ${fmtMonthYear(debt.interest_to_month)} (${months} mo)`
-                : debt.interest_start_month
-                  ? `Starts from ${fmtMonthYear(debt.interest_start_month)}`
-                  : 'No accrued interest yet'}
-            </p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5">
-            <p className="text-[11px] text-ink-mute">Interest accrued this month</p>
-            <p className="text-base font-medium mt-1 text-danger">{inr(currentMonthAccruedInterest)}</p>
-            <p className="text-[10px] text-ink-mute">
-              {currentMonthDays > 0
-                ? `${currentMonthElapsedDays} of ${currentMonthDays} days · ${inr(dailyInterest)}/day`
-                : 'No current interest accrual'}
-            </p>
-          </div>
-          <div className="bg-paper-card border border-edge rounded-xl p-3.5 bg-danger/5 border-danger/20">
-            <p className="text-[11px] text-danger">Payable this month</p>
-            <p className="text-base font-medium mt-1 text-danger">{inr(payableThisMonth)}</p>
-            <p className="text-[10px] text-ink-mute">
-              {inr(totalOwed)} pending + {inr(monthly)} current month interest
-            </p>
-          </div>
-        </div>
-
-        {debt.interest_periods?.length > 0 && (
-          <section className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5">
-            <h2 className="text-sm font-medium mb-3">Interest timeline</h2>
-            <div className="space-y-3">
-              {debt.interest_periods.map((period, index) => (
-                <div key={`${period.from_month}-${period.to_month}-${index}`} className="rounded-xl border border-edge p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-medium">
-                        {fmtMonthYear(period.from_month)}
-                        {period.from_month !== period.to_month ? ` – ${fmtMonthYear(period.to_month)}` : ''}
-                      </p>
-                      <p className="text-[11px] text-ink-mute mt-1">
-                        {period.months} mo · {inr(period.principal)} @ {period.interest_rate}% /mo
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-ink-mute">Pending</p>
-                      <p className="text-sm font-medium text-danger">{inr(period.unpaid_interest)}</p>
-                    </div>
-                  </div>
-                  {period.paid_interest > 0 && (
-                    <p className="text-[11px] text-mint-600 mt-2">Interest paid already: {inr(period.paid_interest)}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* EMI plan section */}
-        {emiAmount != null && (
-          <section className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5">
-            <h2 className="text-sm font-medium mb-3">EMI plan</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-              <div className="rounded-xl border border-edge p-3">
-                <p className="text-[11px] text-ink-mute">Monthly EMI</p>
-                <p className="text-base font-medium mt-1">{inr(emiAmount)}</p>
-              </div>
-              <div className="rounded-xl border border-edge p-3">
-                <p className="text-[11px] text-ink-mute">Interest portion</p>
-                <p className="text-base font-medium mt-1 text-danger">{inr(emiInterestPortion)}</p>
-              </div>
-              <div className="rounded-xl border border-edge p-3">
-                <p className="text-[11px] text-ink-mute">Principal portion</p>
-                {emiPrincipalPortion > 0
-                  ? <p className="text-base font-medium mt-1 text-mint-600">{inr(emiPrincipalPortion)}</p>
-                  : <p className="text-base font-medium mt-1 text-danger">—</p>
-                }
-              </div>
-              <div className="rounded-xl border border-edge p-3">
-                <p className="text-[11px] text-ink-mute">Months to close</p>
-                {emiMonthsToClose != null
-                  ? <p className="text-base font-medium mt-1">{emiMonthsToClose} mo</p>
-                  : <p className="text-base font-medium mt-1 text-danger">Never</p>
-                }
-              </div>
-            </div>
-            {emiPrincipalPortion <= 0 && (
-              <p className="text-xs text-danger mb-3">⚠ Your EMI ({inr(emiAmount)}) does not cover the monthly interest ({inr(monthly)}). Increase the EMI to start reducing the principal.</p>
-            )}
-            {emiSchedule.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowEmiSchedule(v => !v)}
-                  className="text-xs text-sky-600 hover:underline mb-2">
-                  {showEmiSchedule ? 'Hide amortization schedule' : `Show amortization schedule (${emiSchedule.length} month${emiSchedule.length !== 1 ? 's' : ''})`}
-                </button>
-                {showEmiSchedule && (
-                  <div className="overflow-x-auto mt-2">
-                    <table className="w-full text-[11px] border-collapse">
-                      <thead>
-                        <tr className="text-ink-mute">
-                          <th className="text-left py-1.5 pr-3 font-medium">Mo.</th>
-                          <th className="text-right py-1.5 pr-3 font-medium">Opening</th>
-                          <th className="text-right py-1.5 pr-3 font-medium text-danger">Interest</th>
-                          <th className="text-right py-1.5 pr-3 font-medium text-mint-600">Principal</th>
-                          <th className="text-right py-1.5 pr-3 font-medium">EMI</th>
-                          <th className="text-right py-1.5 font-medium">Closing</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-edge">
-                        {emiSchedule.map(row => (
-                          <tr key={row.month_number} className="hover:bg-paper-tint">
-                            <td className="py-1.5 pr-3 text-ink-mute">{row.month_number}</td>
-                            <td className="py-1.5 pr-3 text-right">{inr(row.opening_balance)}</td>
-                            <td className="py-1.5 pr-3 text-right text-danger">{inr(row.interest)}</td>
-                            <td className="py-1.5 pr-3 text-right text-mint-600">{inr(row.principal_portion)}</td>
-                            <td className="py-1.5 pr-3 text-right">{inr(row.emi)}</td>
-                            <td className="py-1.5 text-right font-medium">{inr(row.closing_balance)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        )}
-
-        {/* Bar chart visual */}
-        <div className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5" title={detailTooltip}>
-          <h2 className="text-sm font-medium mb-4">Overview</h2>
-          <div className="flex items-end gap-4 h-28">
-            {[
-              { label: 'Current principal', val: Number(debt.current_principal), color: 'bg-danger' },
-              { label: 'Borrowed later', val: totalTopupAmount, color: 'bg-plum-600' },
-              { label: 'Interest paid', val: Number(debt.total_interest_paid || 0), color: 'bg-sky-600' },
-              { label: 'Principal paid', val: Number(debt.total_principal_paid || 0), color: 'bg-mint-600' },
-              { label: 'Unpaid interest', val: unpaidInterest, color: 'bg-honey-600' },
-            ].map(b => {
-              const pct = Math.round((b.val / barMaxVal) * 100);
-              return (
-                <div key={b.label} className="flex-1 flex flex-col items-center gap-1">
-                  <span className="text-[10px] font-medium text-ink-soft">{inrShort(b.val)}</span>
-                  <div className="w-full bg-paper-tint rounded-t-md overflow-hidden" style={{ height: '80px' }}>
-                    <div
-                      className={`fill-bar w-full ${b.color} rounded-t-md transition-all`}
-                      style={{ height: `${pct}%`, marginTop: `${100 - pct}%` }}
-                    />
-                  </div>
-                  <span className="text-[9px] text-ink-mute text-center leading-tight">{b.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Payment actions */}
-        {!readOnly && (
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setShowForm(v => !v)}
-            className="btn-primary py-2 px-4 rounded-lg text-sm font-medium">
-            {showForm ? 'Cancel' : '+ Record entry'}
-          </button>
-          {debt.status === 'active' && (
-            <button onClick={handleMarkCleared}
-              className="btn-ghost py-2 px-4 rounded-lg text-sm">
-              Mark as cleared ✓
-            </button>
-          )}
-        </div>
-        )}
-
-        {/* Payment form */}
+        {/* ── Record entry form ── */}
         {!readOnly && showForm && (
-          <form onSubmit={handlePaymentSubmit}
-            className="bg-paper-card border border-edge rounded-2xl p-4 space-y-4 anim-fade">
-            <h3 className="text-sm font-medium">Record debt entry</h3>
+          <form onSubmit={handlePaymentSubmit} className="card card-pad space-y-4 animate-pop-in">
+            <div>
+              <h2 className="section-title">Record an entry</h2>
+              <p className="section-sub mt-0.5">Log a payment, a full clearance, or extra borrowing.</p>
+            </div>
 
             <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Entry type<span className="text-danger ml-0.5">*</span></label>
+              <span className="field-label">Entry type<span className="text-danger ml-0.5">*</span></span>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                 {PAYMENT_TYPES.map(t => (
                   <button key={t.value} type="button"
+                    aria-pressed={pForm.payment_type === t.value}
                     onClick={() => { setP('payment_type', t.value); setMultiMonth(false); }}
                     className={`chip text-xs ${pForm.payment_type === t.value ? 'on' : ''}`}>
                     {t.label}
@@ -819,176 +514,409 @@ via My Debt Tracker`;
                 ))}
               </div>
               {pForm.payment_type === 'principal' && (
-                <p className="text-[11px] text-ink-mute mt-1.5">This reduces the outstanding principal; future interest is calculated on the new lower amount.</p>
+                <p className="field-hint">This reduces the outstanding principal; future interest is calculated on the new lower amount.</p>
               )}
               {pForm.payment_type === 'clearance' && (
-                <p className="text-[11px] text-mint-600 mt-1.5">Full clearance will mark this debt as settled.</p>
+                <p className="field-hint text-mint-600">Full clearance will mark this debt as settled.</p>
               )}
               {pForm.payment_type === 'topup' && (
-                <p className="text-[11px] text-plum-600 mt-1.5">This adds extra borrowed amount to the same debt and increases future interest on the higher balance.</p>
+                <p className="field-hint text-plum-600">This adds extra borrowed amount to the same debt and increases future interest on the higher balance.</p>
               )}
             </div>
 
-            {/* Month-range toggle for interest */}
             {pForm.payment_type === 'interest' && (
-              <div className="flex items-center gap-2">
-                <button type="button"
-                  onClick={() => { setMultiMonth(v => !v); setRangeFrom(''); setRangeTo(''); setP('amount', ''); }}
-                  className={`chip text-xs ${multiMonth ? 'on' : ''}`}>
-                  Cover multiple months
-                </button>
-                {multiMonth && (
-                  <span className="text-[11px] text-ink-mute">Select the month range you are paying for</span>
-                )}
-              </div>
+              <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={multiMonth}
+                  onChange={() => { setMultiMonth(v => !v); setRangeFrom(''); setRangeTo(''); setP('amount', ''); }}
+                />
+                Cover multiple months in one payment
+              </label>
             )}
 
-            {/* Month range fields */}
-            {pForm.payment_type === 'interest' && multiMonth ? (
-              <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
+              {pForm.payment_type === 'interest' && multiMonth ? (
+                <>
+                  <div>
+                    <label className="field-label" htmlFor="range-from">From month<span className="text-danger ml-0.5">*</span></label>
+                    <input id="range-from" type="month" value={rangeFrom} onChange={e => setRangeFrom(e.target.value)} required className="field-input" />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="range-to">To month<span className="text-danger ml-0.5">*</span></label>
+                    <input id="range-to" type="month" value={rangeTo} onChange={e => setRangeTo(e.target.value)} required className="field-input" />
+                  </div>
+                </>
+              ) : (
                 <div>
-                  <label className="block text-xs text-ink-soft mb-1.5">From month<span className="text-danger ml-0.5">*</span></label>
-                  <input type="month" value={rangeFrom}
-                    onChange={e => setRangeFrom(e.target.value)} required className="field-input" />
+                  <label className="field-label" htmlFor="p-date">Date<span className="text-danger ml-0.5">*</span></label>
+                  <input id="p-date" type="date" value={pForm.payment_date} onChange={e => setP('payment_date', e.target.value)} required className="field-input" />
                 </div>
-                <div>
-                  <label className="block text-xs text-ink-soft mb-1.5">To month<span className="text-danger ml-0.5">*</span></label>
-                  <input type="month" value={rangeTo}
-                    onChange={e => setRangeTo(e.target.value)} required className="field-input" />
-                </div>
-              </div>
-            ) : (
+              )}
+
               <div>
-                <label className="block text-xs text-ink-soft mb-1.5">Date<span className="text-danger ml-0.5">*</span></label>
-                <input type="date" value={pForm.payment_date}
-                  onChange={e => setP('payment_date', e.target.value)} required className="field-input" />
+                <label className="field-label" htmlFor="p-amount">Amount (₹)<span className="text-danger ml-0.5">*</span></label>
+                <input id="p-amount" type="number" inputMode="numeric" min="1" step="1"
+                  placeholder={inrRaw(monthly)}
+                  value={pForm.amount}
+                  onChange={e => setP('amount', e.target.value)} required className="field-input" />
+                {multiMonth && rangeFrom && rangeTo && (() => {
+                  const n = monthsInRange(rangeFrom, rangeTo);
+                  const amount = sumInterestForMonthRange(debt.interest_months || [], rangeFrom, rangeTo);
+                  return n > 0 ? (
+                    <p className="field-hint">
+                      {n} month{n > 1 ? 's' : ''} total = <span className="text-danger font-semibold">{inr(amount)}</span>
+                    </p>
+                  ) : null;
+                })()}
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Amount (₹)<span className="text-danger ml-0.5">*</span></label>
-              <input type="number" inputMode="numeric" min="1" step="1"
-                placeholder={inrRaw(monthly)}
-                value={pForm.amount}
-                onChange={e => setP('amount', e.target.value)} required className="field-input" />
-              {multiMonth && rangeFrom && rangeTo && (() => {
-                const n = monthsInRange(rangeFrom, rangeTo);
-                const amount = sumInterestForMonthRange(debt.interest_months || [], rangeFrom, rangeTo);
-                return n > 0 ? (
-                  <p className="text-[11px] text-ink-mute mt-1">
-                    {n} month{n > 1 ? 's' : ''} total = <span className="text-danger font-medium">{inr(amount)}</span>
-                  </p>
-                ) : null;
-              })()}
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="p-notes">Notes <span className="text-ink-mute font-normal">(optional)</span></label>
+                <input id="p-notes" type="text"
+                  placeholder={multiMonth && rangeFrom && rangeTo ? 'Auto-filled on save' : 'e.g. July interest payment'}
+                  value={pForm.notes} onChange={e => setP('notes', e.target.value)} className="field-input" />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Notes <span className="text-ink-mute">(optional)</span></label>
-              <input type="text"
-                placeholder={multiMonth && rangeFrom && rangeTo ? 'Auto-filled on save' : 'e.g. July interest payment'}
-                value={pForm.notes} onChange={e => setP('notes', e.target.value)} className="field-input" />
-            </div>
+            {pError && <p className="text-xs text-danger flex items-center gap-1.5"><Icon name="alert" size={13} />{pError}</p>}
 
-            {pError && <p className="text-xs text-danger">{pError}</p>}
-
-            <div className="flex gap-3">
-              <button type="button" onClick={() => { setShowForm(false); setMultiMonth(false); setRangeFrom(''); setRangeTo(''); }}
-                className="btn-ghost flex-1 py-2 rounded-lg text-sm">Cancel</button>
-              <button type="submit" disabled={pSaving}
-                className="btn-primary flex-1 py-2 rounded-lg text-sm font-medium">
-                {pSaving ? 'Saving…' : 'Record'}
+            <div className="flex gap-2.5 justify-end">
+              <button type="button" onClick={() => { setShowForm(false); setMultiMonth(false); setRangeFrom(''); setRangeTo(''); }} className="btn-ghost btn-md">Cancel</button>
+              <button type="submit" disabled={pSaving} className="btn-primary btn-md min-w-[8rem]">
+                {pSaving ? 'Saving…' : 'Save entry'}
               </button>
             </div>
           </form>
         )}
 
-        {/* Payment history */}
-        <section className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5">
-          <h2 className="text-sm font-medium mb-3">Transaction history</h2>
-
-          {payments.length === 0 ? (
-            <p className="text-sm text-ink-mute text-center py-6">No entries recorded yet.</p>
-          ) : (
-            <div className="divide-y divide-edge">
-              {payments.map(p => {
-                const typeColors = {
-                  interest:  'bg-sky-50 text-sky-600',
-                  principal: 'bg-mint-50 text-mint-600',
-                  clearance: 'bg-plum-50 text-plum-600',
-                  topup: 'bg-plum-50 text-plum-600',
-                };
-                const typeLabels = {
-                  interest:  'Interest',
-                  principal: 'Principal',
-                  clearance: 'Clearance',
-                  topup: 'Borrowed more',
-                };
-                return (
-                  <div key={p.id} className="py-3 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${typeColors[p.payment_type] || 'bg-paper-tint text-ink-mute'}`}>
-                        {typeLabels[p.payment_type] || p.payment_type}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium">{fmtDate(p.payment_date)}</p>
-                        {p.notes && <p className="text-[11px] text-ink-mute truncate">{p.notes}</p>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="text-sm font-medium">{inr(p.amount)}</span>
-                      {!readOnly && (
-                      <button
-                        onClick={() => handleDeletePayment(p.id)}
-                        className="w-6 h-6 rounded flex items-center justify-center text-ink-mute hover:text-danger hover:bg-danger/10 transition"
-                        title="Delete record">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                        </svg>
-                      </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+        {/* ── Edit form ── */}
+        {!readOnly && showEdit && (
+          <form onSubmit={handleEditSubmit} className="card card-pad space-y-4 animate-pop-in">
+            <div>
+              <h2 className="section-title">Edit debt details</h2>
+              <p className="section-sub mt-0.5">Changes to the rate apply from the month you choose onward.</p>
             </div>
-          )}
-        </section>
 
-        {/* Summary share card (text) */}
-        <section className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-            <div ref={shareRef} className="min-w-0 flex-1 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-medium">{readOnly ? 'Summary' : 'Shareable summary'}</h2>
-                {!readOnly && <span className="text-[11px] text-ink-mute">Shareable as image</span>}
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="e-lender">Lender name<span className="text-danger ml-0.5">*</span></label>
+                <input id="e-lender" type="text" value={eForm.lender_name} onChange={e => setE('lender_name', e.target.value)} required className="field-input" />
               </div>
-              <div className="font-mono text-xs bg-paper-tint rounded-xl p-3 whitespace-pre-wrap text-ink-soft select-all">
-{shareSummaryText}
+              <div>
+                <label className="field-label" htmlFor="e-principal">Principal amount<span className="text-danger ml-0.5">*</span></label>
+                <input id="e-principal" type="number" inputMode="decimal" min="0.01" step="0.01" value={eForm.principal} onChange={e => setE('principal', e.target.value)} required className="field-input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-rate">Monthly interest rate (%)<span className="text-danger ml-0.5">*</span></label>
+                <input id="e-rate" type="number" inputMode="decimal" min="0" step="0.01" value={eForm.interest_rate} onChange={e => setE('interest_rate', e.target.value)} required className="field-input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-rate-from">New rate effective from</label>
+                <input id="e-rate-from" type="month" value={eForm.rate_effective_month} min={debt?.start_date?.slice(0, 7)} max={currentMonth} onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
+                <p className="field-hint">Older pending interest stays unchanged.</p>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-group">Group person <span className="text-ink-mute font-normal">(optional)</span></label>
+                <input id="e-group" type="text" value={eForm.group_person_name} onChange={e => setE('group_person_name', e.target.value)} className="field-input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-category">Category <span className="text-ink-mute font-normal">(optional)</span></label>
+                <input id="e-category" type="text" value={eForm.category} onChange={e => setE('category', e.target.value)} className="field-input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-tag">Debt tag <span className="text-ink-mute font-normal">(optional)</span></label>
+                <select id="e-tag" value={eForm.instrument_tag} onChange={e => setE('instrument_tag', e.target.value)} className="field-input">
+                  {INSTRUMENT_TAG_OPTIONS.map((option) => (
+                    <option key={option.value || 'blank'} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-priority">Priority <span className="text-ink-mute font-normal">(1–10, optional)</span></label>
+                <input id="e-priority" type="number" inputMode="numeric" min="1" max="10" step="1" value={eForm.priority} onChange={e => setE('priority', e.target.value)} className="field-input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="e-target">Target date <span className="text-ink-mute font-normal">(optional)</span></label>
+                <input id="e-target" type="date" value={eForm.target_date} onChange={e => setE('target_date', e.target.value)} className="field-input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="e-emi">Monthly EMI <span className="text-ink-mute font-normal">(optional — for loans)</span></label>
+                <input id="e-emi" type="number" inputMode="numeric" min="1" step="1" placeholder="e.g. 5000" value={eForm.emi_amount} onChange={e => setE('emi_amount', e.target.value)} className="field-input" />
+                <p className="field-hint">Set a fixed monthly EMI to see how your outstanding reduces each month.</p>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="e-notes">Notes <span className="text-ink-mute font-normal">(optional)</span></label>
+                <input id="e-notes" type="text" value={eForm.notes} onChange={e => setE('notes', e.target.value)} className="field-input" />
               </div>
             </div>
-            {!readOnly && (
-            <div className="flex flex-col gap-2 md:w-[220px]">
-              <button onClick={handleCopyShareImage}
-                className="snapshot-action w-full rounded-xl px-3 py-2 text-xs font-medium">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-                Copy this section
-              </button>
-              <button onClick={handleShare}
-                className="snapshot-action w-full rounded-xl px-3 py-2 text-xs font-medium">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-                </svg>
-                Share image
+
+            {eError && <p className="text-xs text-danger flex items-center gap-1.5"><Icon name="alert" size={13} />{eError}</p>}
+
+            <div className="flex gap-2.5 justify-end">
+              <button type="button" onClick={() => setShowEdit(false)} className="btn-ghost btn-md">Cancel</button>
+              <button type="submit" disabled={eSaving} className="btn-primary btn-md min-w-[8rem]">
+                {eSaving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
-            )}
+          </form>
+        )}
+
+        {/* ── Hero ── */}
+        <section className="card rounded-3xl overflow-hidden" title={detailTooltip}>
+          <div className="grid md:grid-cols-[1.05fr,1.6fr]">
+            <div className="p-5 md:p-6 bg-danger/[0.05] border-b md:border-b-0 md:border-r border-edge">
+              <p className="eyebrow !text-danger">Payable this month</p>
+              <p className="text-4xl font-semibold tracking-tight text-danger mt-2">{inr(payableThisMonth)}</p>
+              <p className="text-xs text-ink-soft mt-2 leading-relaxed">
+                {inr(totalOwed)} pending + {inr(monthly)} this month’s interest
+              </p>
+              <div className="mt-5">
+                <div className="flex justify-between text-[11px] mb-1.5">
+                  <span className="text-ink-soft font-medium">{repaidPct}% of principal repaid</span>
+                  <span className="text-ink-mute">{inrShort(principalPaid)} / {inrShort(borrowedTotal)}</span>
+                </div>
+                <div className="h-2 rounded-full bg-paper-tint overflow-hidden">
+                  <div className="fill-bar h-full bg-mint-600 rounded-full" style={{ width: `${repaidPct}%` }} />
+                </div>
+              </div>
+            </div>
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-edge">
+              {[
+                { label: 'Current principal', value: inr(debt.current_principal), note: `of ${inr(borrowedTotal)} borrowed` },
+                { label: 'Monthly interest', value: inr(monthly), note: `${debt.interest_rate}% per month`, tone: 'text-danger' },
+                { label: 'Unpaid interest', value: inr(unpaidInterest), note: unpaidRangeNote, tone: unpaidInterest > 0 ? 'text-danger' : '' },
+                { label: 'Accrued this month', value: inr(currentMonthAccruedInterest), note: currentMonthDays > 0 ? `${currentMonthElapsedDays}/${currentMonthDays} days · ${inr(dailyInterest)}/day` : 'No accrual yet', tone: 'text-honey-700' },
+                { label: 'Principal paid', value: inr(principalPaid), note: 'since borrowing', tone: 'text-mint-600' },
+                { label: 'Interest paid', value: inr(interestPaid), note: 'since borrowing', tone: 'text-sky-600' },
+              ].map((stat) => (
+                <div key={stat.label} className="bg-paper-card p-4 md:p-5 min-w-0">
+                  <dt className="stat-label">{stat.label}</dt>
+                  <dd className={`stat-value text-base md:text-lg ${stat.tone || ''}`}>{stat.value}</dd>
+                  <dd className="stat-note truncate">{stat.note}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
+        <div className="grid lg:grid-cols-[1.6fr,1fr] gap-5 items-start">
+          {/* ── Main column ── */}
+          <div className="space-y-5 min-w-0">
+            {debt.interest_periods?.length > 0 && (
+              <section className="card card-pad">
+                <div className="section-head">
+                  <h2 className="section-title">Interest timeline</h2>
+                  <span className="section-sub">{debt.interest_periods.length} period{debt.interest_periods.length !== 1 ? 's' : ''}</span>
+                </div>
+                <ol className="space-y-2.5">
+                  {debt.interest_periods.map((period, index) => (
+                    <li key={`${period.from_month}-${period.to_month}-${index}`} className="rounded-xl border border-edge bg-paper-raised p-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold">
+                            {fmtMonthYear(period.from_month)}
+                            {period.from_month !== period.to_month ? ` – ${fmtMonthYear(period.to_month)}` : ''}
+                          </p>
+                          <p className="text-[11px] text-ink-mute mt-0.5">
+                            {period.months} mo · {inr(period.principal)} @ {period.interest_rate}% / mo
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10.5px] text-ink-mute">Pending</p>
+                          <p className={`text-sm font-semibold ${Number(period.unpaid_interest) > 0 ? 'text-danger' : 'text-mint-600'}`}>{inr(period.unpaid_interest)}</p>
+                        </div>
+                      </div>
+                      {period.paid_interest > 0 && (
+                        <p className="text-[11px] text-mint-600 mt-2 flex items-center gap-1"><Icon name="check" size={12} strokeWidth={2.4} />Interest paid already: {inr(period.paid_interest)}</p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {emiAmount != null && (
+              <section className="card card-pad">
+                <div className="section-head">
+                  <h2 className="section-title">EMI plan</h2>
+                  {emiMonthsToClose != null && <span className="badge bg-mint-50 text-mint-700">Clears in {emiMonthsToClose} mo</span>}
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-4">
+                  {[
+                    { label: 'Monthly EMI', value: inr(emiAmount) },
+                    { label: 'Interest portion', value: inr(emiInterestPortion), tone: 'text-danger' },
+                    { label: 'Principal portion', value: emiPrincipalPortion > 0 ? inr(emiPrincipalPortion) : '—', tone: emiPrincipalPortion > 0 ? 'text-mint-600' : 'text-danger' },
+                    { label: 'Months to close', value: emiMonthsToClose != null ? `${emiMonthsToClose} mo` : 'Never', tone: emiMonthsToClose != null ? '' : 'text-danger' },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-xl border border-edge bg-paper-raised p-3">
+                      <p className="stat-label">{s.label}</p>
+                      <p className={`text-base font-semibold mt-1 ${s.tone || ''}`}>{s.value}</p>
+                    </div>
+                  ))}
+                </div>
+                {emiPrincipalPortion <= 0 && (
+                  <div className="callout callout-danger mb-3">
+                    <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+                    <p className="text-xs">Your EMI ({inr(emiAmount)}) does not cover the monthly interest ({inr(monthly)}). Increase the EMI to start reducing the principal.</p>
+                  </div>
+                )}
+                {emiSchedule.length > 0 && (
+                  <>
+                    <button type="button" onClick={() => setShowEmiSchedule(v => !v)} className="link-action inline-flex items-center gap-1" aria-expanded={showEmiSchedule}>
+                      <Icon name="chevron-down" size={14} className={`transition-transform ${showEmiSchedule ? 'rotate-180' : ''}`} />
+                      {showEmiSchedule ? 'Hide amortization schedule' : `Show amortization schedule (${emiSchedule.length} month${emiSchedule.length !== 1 ? 's' : ''})`}
+                    </button>
+                    {showEmiSchedule && (
+                      <div className="overflow-x-auto mt-3 border border-edge rounded-xl max-h-[420px] overflow-y-auto scroll-area">
+                        <table className="data-table">
+                          <thead className="sticky top-0">
+                            <tr>
+                              <th>Mo.</th>
+                              <th className="!text-right">Opening</th>
+                              <th className="!text-right">Interest</th>
+                              <th className="!text-right">Principal</th>
+                              <th className="!text-right">EMI</th>
+                              <th className="!text-right">Closing</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {emiSchedule.map(row => (
+                              <tr key={row.month_number}>
+                                <td className="text-ink-mute">{row.month_number}</td>
+                                <td className="text-right">{inr(row.opening_balance)}</td>
+                                <td className="text-right text-danger">{inr(row.interest)}</td>
+                                <td className="text-right text-mint-600">{inr(row.principal_portion)}</td>
+                                <td className="text-right">{inr(row.emi)}</td>
+                                <td className="text-right font-semibold">{inr(row.closing_balance)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
+
+            <section className="card card-pad">
+              <div className="section-head">
+                <h2 className="section-title">Transaction history</h2>
+                <span className="section-sub">{payments.length} entr{payments.length === 1 ? 'y' : 'ies'}</span>
+              </div>
+
+              {payments.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-edge-strong py-8 text-center">
+                  <Icon name="wallet" size={22} className="mx-auto text-ink-mute mb-2" />
+                  <p className="text-sm text-ink-soft">No entries recorded yet</p>
+                  {!readOnly && <p className="text-xs text-ink-mute mt-0.5">Use “Record entry” to log your first payment.</p>}
+                </div>
+              ) : (
+                <ul className="divide-y divide-edge -mx-1">
+                  {payments.map(p => {
+                    const meta = PAYMENT_META[p.payment_type] || { label: p.payment_type, icon: 'info', className: 'bg-paper-tint text-ink-mute' };
+                    return (
+                      <li key={p.id} className="group py-3 px-1 flex items-center gap-3">
+                        <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${meta.className}`}>
+                          <Icon name={meta.icon} size={16} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium">{meta.label}</p>
+                          <p className="text-[11px] text-ink-mute truncate">{fmtDate(p.payment_date)}{p.notes ? ` · ${p.notes}` : ''}</p>
+                        </div>
+                        <span className={`text-sm font-semibold whitespace-nowrap ${p.payment_type === 'topup' ? 'text-plum-600' : ''}`}>
+                          {p.payment_type === 'topup' ? '+' : ''}{inr(p.amount)}
+                        </span>
+                        {!readOnly && (
+                          <button
+                            onClick={() => handleDeletePayment(p.id)}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-ink-mute hover:text-danger hover:bg-danger/10 transition md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
+                            title="Delete record"
+                            aria-label={`Delete ${meta.label} entry from ${fmtDate(p.payment_date)}`}
+                          >
+                            <Icon name="trash" size={14} />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {/* ── Side column ── */}
+          <aside className="space-y-5 min-w-0">
+            <section className="card card-pad">
+              <h2 className="section-title mb-3">Details</h2>
+              <dl className="text-sm divide-y divide-edge">
+                {[
+                  ['Total borrowed', inr(debt.principal)],
+                  ['Borrowed later', inr(totalTopupAmount)],
+                  ['Category', debt.category || '—'],
+                  ['Debt tag', instrumentTagLabel(debt.instrument_tag) || '—'],
+                  ['Priority', debt.priority != null ? `P${debt.priority}` : '—'],
+                  ['Group person', debt.group_person_name || '—'],
+                  ['Started', fmtDate(debt.start_date)],
+                  ['Target date', debt.target_date ? fmtDate(debt.target_date) : '—'],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-ink-mute text-xs">{label}</dt>
+                    <dd className="font-medium text-right truncate">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section className="card card-pad">
+              <h2 className="section-title mb-3">Breakdown</h2>
+              <div className="space-y-3">
+                {breakdown.map((b) => (
+                  <div key={b.label}>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="flex items-center gap-1.5 text-ink-soft"><span className={`w-2 h-2 rounded-sm ${b.color}`} />{b.label}</span>
+                      <span className="font-semibold">{inrShort(b.val)}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-paper-tint overflow-hidden">
+                      <div className={`fill-bar h-full rounded-full ${b.color}`} style={{ width: `${b.val > 0 ? Math.max(2, Math.round((b.val / breakdownMax) * 100)) : 0}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="card card-pad">
+              <div ref={shareRef} className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="section-title">{readOnly ? 'Summary' : 'Shareable summary'}</h2>
+                  {!readOnly && <span className="section-sub">Copy as text or image</span>}
+                </div>
+                <div className="font-mono text-[11.5px] leading-relaxed bg-paper-tint rounded-xl p-3.5 whitespace-pre-wrap text-ink-soft select-all overflow-x-auto">
+{shareSummaryText}
+                </div>
+              </div>
+              {!readOnly && (
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <button onClick={handleCopyShareImage} className="snapshot-action rounded-xl px-3 py-2 text-xs font-medium">
+                    <Icon name="copy" size={13} /> Copy image
+                  </button>
+                  <button onClick={handleShare} className="snapshot-action rounded-xl px-3 py-2 text-xs font-medium">
+                    <Icon name="share" size={13} /> Share
+                  </button>
+                </div>
+              )}
+            </section>
+          </aside>
+        </div>
       </div>
     </DetailFrame>
   );
 }
+
+const PAYMENT_META = {
+  interest: { label: 'Interest payment', icon: 'clock', className: 'bg-sky-50 text-sky-700' },
+  principal: { label: 'Principal repayment', icon: 'check-circle', className: 'bg-mint-50 text-mint-700' },
+  clearance: { label: 'Full clearance', icon: 'check', className: 'bg-mint-100 text-mint-700' },
+  topup: { label: 'Borrowed more', icon: 'arrow-up', className: 'bg-plum-50 text-plum-700' },
+};

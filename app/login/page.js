@@ -1,5 +1,6 @@
 'use client';
 
+import AuthFrame from '@/components/AuthFrame';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -78,16 +79,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm bg-paper-card border border-edge rounded-2xl p-7 shadow-sm anim-fade">
-        <div className="w-12 h-12 rounded-2xl bg-ink text-paper flex items-center justify-center text-xl font-medium mx-auto mb-4">₹</div>
-
-        {step === 'mobile' && (
+    <AuthFrame>
+{step === 'mobile' && (
           <form onSubmit={submitMobile}>
-            <h1 className="text-xl font-medium text-center">Welcome back</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-center">Welcome back</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-6">Log in with your mobile and PIN</p>
 
-            <label className="block text-xs text-ink-soft mb-1.5">Mobile number<span className="text-danger ml-0.5">*</span></label>
+            <label className="field-label">Mobile number<span className="text-danger ml-0.5">*</span></label>
             <input
               type="tel"
               inputMode="tel"
@@ -99,9 +97,9 @@ export default function LoginPage() {
               className="field-input"
             />
 
-            {error && <p className="mt-3 text-xs text-danger">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger" role="alert">{error}</p>}
 
-            <button type="submit" className="btn-primary w-full py-2.5 rounded-lg text-sm font-medium mt-5">
+            <button type="submit" className="btn-primary btn-lg w-full mt-5">
               Continue
             </button>
 
@@ -111,7 +109,7 @@ export default function LoginPage() {
 
             <p className="text-sm text-ink-soft text-center">
               Don&apos;t have an account?{' '}
-              <Link href="/signup" className="text-mint-600 font-medium">Sign up</Link>
+              <Link href="/signup" className="text-mint-600 font-semibold hover:underline underline-offset-2">Sign up</Link>
             </p>
             <p className="text-xs text-ink-mute text-center mt-4">
               <Link href="/">← Back to home</Link>
@@ -121,18 +119,18 @@ export default function LoginPage() {
 
         {step === 'pin' && (
           <div>
-            <h1 className="text-lg font-medium text-center">Enter your PIN</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-center">Enter your PIN</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-5">{mobile}</p>
 
             <PinInput value={pin} onChange={onPinChange} autoFocus />
 
-            {error && <p className="mt-3 text-xs text-danger text-center">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger text-center" role="alert">{error}</p>}
             {loading && <p className="mt-3 text-xs text-ink-mute text-center">Verifying…</p>}
 
             <button
               type="button"
               onClick={() => { setStep('mobile'); setPin(''); setError(''); }}
-              className="text-xs text-ink-mute mt-5 mx-auto block"
+              className="text-xs font-medium text-ink-mute hover:text-ink mt-6 mx-auto block"
             >
               ← change mobile number
             </button>
@@ -141,7 +139,7 @@ export default function LoginPage() {
 
         {step === 'mfa' && (
           <form onSubmit={submitMfa}>
-            <h1 className="text-lg font-medium text-center">Authenticator code</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-center">Authenticator code</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-5">Enter the 6-digit code from your authenticator app</p>
 
             <input
@@ -154,22 +152,21 @@ export default function LoginPage() {
               placeholder="123456"
             />
 
-            {error && <p className="mt-3 text-xs text-danger text-center">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger text-center" role="alert">{error}</p>}
 
-            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5 rounded-lg text-sm font-medium mt-5">
+            <button type="submit" disabled={loading} className="btn-primary btn-lg w-full mt-5">
               {loading ? 'Verifying…' : 'Verify and continue'}
             </button>
 
             <button
               type="button"
               onClick={() => { setStep('pin'); setPin(''); setMfaCode(''); setChallengeToken(''); setError(''); }}
-              className="text-xs text-ink-mute mt-5 mx-auto block"
+              className="text-xs font-medium text-ink-mute hover:text-ink mt-6 mx-auto block"
             >
               ← back to PIN
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

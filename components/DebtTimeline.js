@@ -17,12 +17,15 @@ const BGW_Q = 54;  // quarterly
 const BGW_M = 38;  // monthly
 
 /* ─── Colours ───────────────────────────────────────────────────────────── */
-const C_ADDED   = '#A32D2D';
-const C_CLEARED = '#0F6E56';
-const C_LINE    = '#3B6FD4';
-const C_AXIS    = '#D6D1C0';
-const C_MUTE    = '#8A9490';
-const C_GRID    = '#EDE9DF';
+// CSS variables so the chart follows light/dark theme. SVG presentation
+// attributes cannot resolve var(), so these are applied through `style`.
+const C_ADDED   = 'rgb(var(--c-danger))';
+const C_CLEARED = 'rgb(var(--c-mint-600))';
+const C_LINE    = 'rgb(var(--c-sky-600))';
+const C_AXIS    = 'rgb(var(--c-edge-strong))';
+const C_MUTE    = 'rgb(var(--c-ink-mute))';
+const C_GRID    = 'rgb(var(--c-edge) / 0.7)';
+const C_DOT_RING = 'rgb(var(--c-paper-card))';
 
 /* ─── Helpers ───────────────────────────────────────────────────────────── */
 function niceMax(raw) {
@@ -144,10 +147,10 @@ export default function DebtTimeline({ events }) {
   }
 
   return (
-    <section className="bg-paper-card border border-edge rounded-2xl p-4 md:p-5">
+    <section className="card card-pad">
       {/* Header */}
       <div className="flex justify-between items-baseline mb-3">
-        <h2 className="text-sm font-medium">Debt Overview</h2>
+        <h2 className="section-title">Debt over time</h2>
         <span className="text-[11px] text-ink-mute">
           {quarterly ? 'Quarterly' : 'Monthly'} · cumulative outstanding
         </span>
@@ -168,8 +171,8 @@ export default function DebtTimeline({ events }) {
             return (
               <g key={gridIndex}>
                 <line x1={PAD_L} y1={y} x2={WIDTH - PAD_R} y2={y}
-                  stroke={C_GRID} strokeWidth="1" />
-                <text x={PAD_L - 5} y={y + 4} textAnchor="end" fontSize="8.5" fill={C_MUTE}>
+                  style={{ stroke: C_GRID }} strokeWidth="1" />
+                <text x={PAD_L - 5} y={y + 4} textAnchor="end" fontSize="9.5" style={{ fill: C_MUTE }}>
                   {inrShort(gridValue)}
                 </text>
               </g>
@@ -177,11 +180,11 @@ export default function DebtTimeline({ events }) {
           })}
 
           {/* ── Zero label ── */}
-          <text x={PAD_L - 5} y={baseY + 4} textAnchor="end" fontSize="8.5" fill={C_MUTE}>₹0</text>
+          <text x={PAD_L - 5} y={baseY + 4} textAnchor="end" fontSize="9.5" style={{ fill: C_MUTE }}>₹0</text>
 
           {/* ── Baseline ── */}
           <line x1={PAD_L} y1={baseY} x2={WIDTH - PAD_R} y2={baseY}
-            stroke={C_AXIS} strokeWidth="1.5" />
+            style={{ stroke: C_AXIS }} strokeWidth="1.5" />
 
           {/* ── Bars + x-axis labels per period ── */}
           {periods.map((p, i) => {
@@ -203,28 +206,28 @@ export default function DebtTimeline({ events }) {
                 {/* Added bar (red) */}
                 {aH > 0 && (
                   <rect x={aBarX(i)} y={baseY - aH} width={BW} height={aH}
-                    fill={C_ADDED} opacity="0.85" rx="1.5" />
+                    style={{ fill: C_ADDED }} opacity="0.85" rx="1.5" />
                 )}
 
                 {/* Cleared bar (green) */}
                 {cH > 0 && (
                   <rect x={cBarX(i)} y={baseY - cH} width={BW} height={cH}
-                    fill={C_CLEARED} opacity="0.85" rx="1.5" />
+                    style={{ fill: C_CLEARED }} opacity="0.85" rx="1.5" />
                 )}
 
                 {/* Tick mark */}
-                <line x1={lx} y1={baseY} x2={lx} y2={baseY + 4} stroke={C_AXIS} strokeWidth="1" />
+                <line x1={lx} y1={baseY} x2={lx} y2={baseY + 4} style={{ stroke: C_AXIS }} strokeWidth="1" />
 
                 {/* X-axis label */}
                 {showLabel && (
                   quarterly ? (
-                    <text x={lx} y={ly} textAnchor="middle" fontSize="8.5" fill={C_MUTE}>
+                    <text x={lx} y={ly} textAnchor="middle" fontSize="9.5" style={{ fill: C_MUTE }}>
                       {fmtPeriodLabel(p.period, true)}
                     </text>
                   ) : (
                     <text
                       x={lx} y={ly}
-                      textAnchor="end" fontSize="8.5" fill={C_MUTE}
+                      textAnchor="end" fontSize="9.5" style={{ fill: C_MUTE }}
                       transform={`rotate(-35 ${lx} ${ly})`}
                     >
                       {fmtPeriodLabel(p.period, false)}
@@ -239,12 +242,11 @@ export default function DebtTimeline({ events }) {
           <polyline
             points={linePts}
             fill="none"
-            stroke={C_LINE}
             strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"
             opacity="0.9"
-            style={{ pointerEvents: 'none' }}
+            style={{ pointerEvents: 'none', stroke: C_LINE }}
           />
 
           {/* ── Dots on outstanding line ── */}
@@ -252,8 +254,8 @@ export default function DebtTimeline({ events }) {
             p.outstanding > 0 ? (
               <circle key={`ld-${i}`}
                 cx={midX(i)} cy={scY(p.outstanding)} r="3.5"
-                fill={C_LINE} stroke="white" strokeWidth="1.5"
-                style={{ pointerEvents: 'none' }}
+                strokeWidth="1.5"
+                style={{ pointerEvents: 'none', fill: C_LINE, stroke: C_DOT_RING }}
               />
             ) : null,
           )}
@@ -270,7 +272,7 @@ export default function DebtTimeline({ events }) {
           const p = tooltip.period;
           return (
             <div
-              className="absolute z-20 pointer-events-none bg-ink text-paper text-[11px] rounded-xl px-3 py-2.5 shadow-xl leading-relaxed"
+              className="absolute z-20 pointer-events-none bg-paper-card text-ink border border-edge text-[11px] rounded-xl px-3 py-2.5 shadow-pop leading-relaxed"
               style={{ left, top, width: tooltipWidth, transform: 'translateY(-100%)' }}
             >
               <p className="font-semibold text-[12px] mb-1">
@@ -278,22 +280,22 @@ export default function DebtTimeline({ events }) {
               </p>
               {p.added > 0 && (
                 <p className="flex justify-between gap-2">
-                  <span className="opacity-60">Added</span>
+                  <span className="text-ink-mute">Added</span>
                   <span className="font-medium">{inr(p.added)}</span>
                 </p>
               )}
               {p.cleared > 0 && (
                 <p className="flex justify-between gap-2">
-                  <span className="opacity-60">Cleared</span>
+                  <span className="text-ink-mute">Cleared</span>
                   <span className="font-medium">{inr(p.cleared)}</span>
                 </p>
               )}
               <p className="flex justify-between gap-2">
-                <span className="opacity-60">Outstanding</span>
+                <span className="text-ink-mute">Outstanding</span>
                 <span className="font-medium">{inr(p.outstanding)}</span>
               </p>
               {p.evts?.length > 0 && (
-                <p className="opacity-40 text-[10px] mt-1 truncate">
+                <p className="text-ink-mute text-[10px] mt-1 pt-1 border-t border-edge truncate">
                   {[...new Set(p.evts.map((e) => e.lender_name))].join(' · ')}
                 </p>
               )}
@@ -313,7 +315,7 @@ export default function DebtTimeline({ events }) {
           Debt cleared
         </span>
         <span className="flex items-center gap-1.5 text-[11px] text-ink-soft">
-          <span className="inline-block w-5 h-[2.5px] rounded bg-[#3B6FD4] align-middle flex-shrink-0" />
+          <span className="inline-block w-5 h-[2.5px] rounded bg-sky-600 align-middle flex-shrink-0" />
           Outstanding
         </span>
       </div>

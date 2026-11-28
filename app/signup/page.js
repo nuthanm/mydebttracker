@@ -1,5 +1,6 @@
 'use client';
 
+import AuthFrame from '@/components/AuthFrame';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -79,40 +80,37 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm bg-paper-card border border-edge rounded-2xl p-7 shadow-sm anim-fade">
-        <div className="w-12 h-12 rounded-2xl bg-ink text-paper flex items-center justify-center text-xl font-medium mx-auto mb-4">₹</div>
-
-        {step === 'details' && (
+    <AuthFrame>
+{step === 'details' && (
           <form onSubmit={submitDetails}>
-            <h1 className="text-xl font-medium text-center">Create account</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-center">Create account</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-6">Track all your debts in one place</p>
 
-            <label className="block text-xs text-ink-soft mb-1.5">Your name<span className="text-danger ml-0.5">*</span></label>
+            <label className="field-label">Your name<span className="text-danger ml-0.5">*</span></label>
             <input type="text" autoFocus autoComplete="name" placeholder="Full name"
               value={name} onChange={(e) => setName(e.target.value)} className="field-input mb-3" />
 
-            <label className="block text-xs text-ink-soft mb-1.5">Mobile number<span className="text-danger ml-0.5">*</span></label>
+            <label className="field-label">Mobile number<span className="text-danger ml-0.5">*</span></label>
             <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98XXX XXXXX"
               value={mobile} onChange={(e) => setMobile(e.target.value)} className="field-input mb-3" />
 
-            <label className="block text-xs text-ink-soft mb-1.5">Recovery key<span className="text-danger ml-0.5">*</span></label>
+            <label className="field-label">Recovery key<span className="text-danger ml-0.5">*</span></label>
             <input type="password" placeholder="At least 8 characters"
               value={recoveryKey} onChange={(e) => setRecoveryKey(e.target.value)} className="field-input mb-3" />
 
-            <label className="block text-xs text-ink-soft mb-1.5">Confirm recovery key<span className="text-danger ml-0.5">*</span></label>
+            <label className="field-label">Confirm recovery key<span className="text-danger ml-0.5">*</span></label>
             <input type="password" placeholder="Repeat recovery key"
               value={confirmRecoveryKey} onChange={(e) => setConfirmRecoveryKey(e.target.value)} className="field-input" />
 
-            {error && <p className="mt-3 text-xs text-danger">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger" role="alert">{error}</p>}
 
-            <button type="submit" className="btn-primary w-full py-2.5 rounded-lg text-sm font-medium mt-5">
+            <button type="submit" className="btn-primary btn-lg w-full mt-5">
               Continue
             </button>
 
             <p className="text-sm text-ink-soft text-center mt-5">
               Already have an account?{' '}
-              <Link href="/login" className="text-mint-600 font-medium">Log in</Link>
+              <Link href="/login" className="text-mint-600 font-semibold hover:underline underline-offset-2">Log in</Link>
             </p>
             <p className="text-xs text-ink-mute text-center mt-3">
               <Link href="/">← Back to home</Link>
@@ -122,28 +120,28 @@ export default function SignupPage() {
 
         {step === 'pin' && (
           <div>
-            <h1 className="text-lg font-medium text-center">Set your PIN</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-center">Set your PIN</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-5">Choose a 6-digit PIN</p>
             <PinInput value={pin} onChange={onPinChange} autoFocus />
-            {error && <p className="mt-3 text-xs text-danger text-center">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger text-center" role="alert">{error}</p>}
             <button type="button" onClick={() => { setStep('details'); setPin(''); setError(''); }}
-              className="text-xs text-ink-mute mt-5 mx-auto block">← back</button>
+              className="text-xs font-medium text-ink-mute hover:text-ink mt-6 mx-auto block">← back</button>
           </div>
         )}
 
         {step === 'confirm' && (
           <div>
-            <h1 className="text-lg font-medium text-center">Confirm your PIN</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-center">Confirm your PIN</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-5">Enter the same PIN again</p>
             <PinInput value={confirm} onChange={onConfirmChange} autoFocus />
-            {error && <p className="mt-3 text-xs text-danger text-center">{error}</p>}
+            {error && <p className="mt-3 text-xs text-danger text-center" role="alert">{error}</p>}
             {loading && <p className="mt-3 text-xs text-ink-mute text-center">Creating account…</p>}
           </div>
         )}
 
         {step === 'backup' && (
           <div>
-            <h1 className="text-lg font-medium text-center">Save backup codes</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-center">Save backup codes</h1>
             <p className="text-sm text-ink-soft text-center mt-1.5 mb-4">
               Store these one-time codes somewhere safe. Each can unlock MFA once.
             </p>
@@ -152,15 +150,14 @@ export default function SignupPage() {
                 <span key={code}>{code}</span>
               ))}
             </div>
-            <button type="button" onClick={copyBackupCodes} className="btn-ghost w-full py-2 rounded-lg text-sm mb-3">
+            <button type="button" onClick={copyBackupCodes} className="btn-ghost btn-md w-full mb-3">
               Copy codes
             </button>
-            <button type="button" onClick={continueAfterBackup} className="btn-primary w-full py-2.5 rounded-lg text-sm font-medium">
+            <button type="button" onClick={continueAfterBackup} className="btn-primary btn-lg w-full">
               Continue to secure account
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

@@ -1,3 +1,4 @@
+import SiteHeader from '@/components/SiteHeader';
 import Link from 'next/link';
 
 export const metadata = {
@@ -35,6 +36,7 @@ const guides = [
 export default function ResourcesPage() {
   return (
     <main className="legal-wrap">
+      <SiteHeader />
       <h1>Resources</h1>
       <p>
         Explore practical, implementation-focused guides for debt clarity.

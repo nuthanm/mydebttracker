@@ -46,7 +46,8 @@ export default function PinInput({ value, onChange, autoFocus = false }) {
           value={value[i] || ''}
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKey(i, e)}
-          className={`w-10 h-12 text-center text-lg font-medium rounded-lg border bg-paper-card transition ${value[i] ? 'border-mint-600 bg-mint-50 text-mint-700' : 'border-edge'}`}
+          aria-label={`PIN digit ${i + 1}`}
+          className={`w-11 h-12 text-center text-xl font-semibold rounded-xl border transition ${value[i] ? 'border-mint-600 bg-mint-50 text-mint-700' : 'border-edge bg-paper-card text-ink'}`}
         />
       ))}
     </div>

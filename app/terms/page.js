@@ -1,3 +1,4 @@
+import SiteHeader from '@/components/SiteHeader';
 import Link from 'next/link';
 
 export const metadata = {
@@ -8,6 +9,7 @@ export const metadata = {
 export default function TermsPage() {
   return (
     <main className="legal-wrap">
+      <SiteHeader />
       <div className="legal-headband">
         <span>Legal</span>
         <Link href="/privacy" className="legal-top-link">View Privacy</Link>

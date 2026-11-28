@@ -1,3 +1,4 @@
+import SiteHeader from '@/components/SiteHeader';
 export const metadata = {
   title: 'Contact',
   description: 'Contact My Debt Tracker for support, account security, and privacy/data requests.',
@@ -6,6 +7,7 @@ export const metadata = {
 export default function ContactPage() {
   return (
     <main className="legal-wrap">
+      <SiteHeader />
       <h1>Contact</h1>
       <p>
         For support, privacy requests, account deletion, policy questions, or account security concerns,

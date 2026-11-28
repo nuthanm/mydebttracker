@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
+import { BrandMark } from '@/components/Icon';
 
 export const metadata = {
   title: 'My Debt Tracker — Clear every rupee you owe',
@@ -28,7 +29,7 @@ export default async function RootPage() {
   return (
     <main className="landing-wrap">
       <header className="landing-top">
-        <Link href="/" className="landing-brand">My Debt Tracker</Link>
+        <Link href="/" className="landing-brand"><BrandMark size={32} /> My Debt Tracker</Link>
         <nav className="landing-top-nav">
           <Link href="/resources">Guides</Link>
           <Link href="/privacy">Privacy</Link>
@@ -38,7 +39,7 @@ export default async function RootPage() {
 
       <section className="hero-grid">
         <div>
-          <p className="hero-kicker">Simple debt planner for households</p>
+          <p className="hero-kicker"><span className="w-1.5 h-1.5 rounded-full bg-mint-600" aria-hidden="true" />Simple debt planner for households</p>
           <h1 className="hero-title">One living board for every loan, EMI, and interest due.</h1>
           <p className="hero-sub">
             Instead of juggling notes and reminders, keep each lender, rate change, payment, and clearance

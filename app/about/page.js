@@ -1,3 +1,4 @@
+import SiteHeader from '@/components/SiteHeader';
 export const metadata = {
   title: 'About',
   description: 'Why My Debt Tracker exists, who it is for, and how the platform is built for trust.',
@@ -6,6 +7,7 @@ export const metadata = {
 export default function AboutPage() {
   return (
     <main className="legal-wrap">
+      <SiteHeader />
       <h1>About My Debt Tracker</h1>
       <p>
         My Debt Tracker is a practical workspace for households that want one clean view of loans,

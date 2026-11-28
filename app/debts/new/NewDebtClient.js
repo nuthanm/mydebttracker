@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Shell from '@/components/Shell';
+import Icon from '@/components/Icon';
 import { toast } from '@/components/Toast';
 import { inr, monthlyInterest } from '@/lib/format';
 import { getMonthsToCloseWithEmi } from '@/lib/debtInterest';
@@ -20,13 +22,13 @@ function EmiHint({ emiAmount, monthlyAmt, emiMonths }) {
   const principalPortion = emi - monthlyAmt;
   if (principalPortion <= 0) {
     return (
-      <p className="text-xs text-danger mt-1.5">
+      <p className="field-hint !text-danger">
         EMI is less than or equal to monthly interest ({inr(monthlyAmt)}). Loan will not reduce.
       </p>
     );
   }
   return (
-    <p className="text-xs text-ink-mute mt-1.5">
+    <p className="field-hint">
       Interest: <span className="text-danger font-medium">{inr(monthlyAmt)}</span>
       {' · '}Principal: <span className="text-mint-600 font-medium">{inr(principalPortion)}</span>
       {emiMonths !== null && (
@@ -100,182 +102,137 @@ export default function NewDebtClient({ user }) {
     }
   };
 
+  const opt = <span className="text-ink-mute font-normal">(optional)</span>;
+  const req = <span className="text-danger ml-0.5">*</span>;
+  const principalNum = parseFloat(form.principal) || 0;
+
   return (
     <Shell user={user}>
-      <div className="px-4 md:px-8 py-5 md:py-6 max-w-lg mx-auto w-full">
-        <div className="mb-5">
-          <h1 className="text-xl font-medium">Add a debt</h1>
+      <div className="px-4 md:px-8 py-5 md:py-8 max-w-5xl mx-auto w-full">
+        <Link href="/debts" className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-mute hover:text-ink mb-3">
+          <Icon name="arrow-left" size={14} /> All debts
+        </Link>
+        <div className="mb-6">
+          <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight">Add a debt</h1>
           <p className="text-sm text-ink-mute mt-1">Record money you borrowed and start tracking interest.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 bg-paper-card border border-edge rounded-2xl p-5">
+        <form onSubmit={handleSubmit} className="grid lg:grid-cols-[1fr,300px] gap-5 items-start">
+          <div className="space-y-5 min-w-0">
+            <fieldset className="card card-pad space-y-4">
+              <legend className="sr-only">Lender and amount</legend>
+              <StepHeading n={1} title="Who and how much" />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="field-label" htmlFor="lender">From whom (lender name){req}</label>
+                  <input id="lender" type="text" placeholder="e.g. Uncle Raju, SBI Bank" value={form.lender_name} onChange={e => set('lender_name', e.target.value)} required className="field-input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="principal">Amount borrowed (₹){req}</label>
+                  <input id="principal" type="number" inputMode="numeric" min="1" step="1" placeholder="50000" value={form.principal} onChange={e => set('principal', e.target.value)} required className="field-input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="rate">Monthly interest rate (%){req}</label>
+                  <input id="rate" type="number" inputMode="decimal" min="0" step="0.01" placeholder="2" value={form.interest_rate} onChange={e => set('interest_rate', e.target.value)} required className="field-input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="start">Start date{req}</label>
+                  <input id="start" type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} required className="field-input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="group">Group person {opt}</label>
+                  <input id="group" type="text" placeholder="e.g. Shiva" value={form.group_person_name} onChange={e => set('group_person_name', e.target.value)} className="field-input" />
+                  <p className="field-hint">Rolls several loans up under one person.</p>
+                </div>
+              </div>
+            </fieldset>
 
-          {/* Lender name */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">From whom (lender name)<span className="text-danger ml-0.5">*</span></label>
-            <input
-              type="text"
-              placeholder="e.g. Uncle Raju, SBI Bank"
-              value={form.lender_name}
-              onChange={e => set('lender_name', e.target.value)}
-              required
-              className="field-input"
-            />
+            <fieldset className="card card-pad space-y-4">
+              <legend className="sr-only">Repayment plan</legend>
+              <StepHeading n={2} title="Repayment plan" optional />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="field-label" htmlFor="emi">Monthly EMI</label>
+                  <input id="emi" type="number" inputMode="numeric" min="1" step="1" placeholder="e.g. 5000" value={form.emi_amount} onChange={e => set('emi_amount', e.target.value)} className="field-input" />
+                  <EmiHint emiAmount={form.emi_amount} monthlyAmt={monthlyAmt} emiMonths={emiMonths} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="target">Target clearance date</label>
+                  <input id="target" type="date" value={form.target_date} onChange={e => set('target_date', e.target.value)} className="field-input" />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset className="card card-pad space-y-4">
+              <legend className="sr-only">Organise</legend>
+              <StepHeading n={3} title="Organise" optional />
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="field-label" htmlFor="category">Category</label>
+                  <input id="category" type="text" placeholder="e.g. Bank, Family" value={form.category} onChange={e => set('category', e.target.value)} className="field-input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="tag">Debt tag</label>
+                  <select id="tag" value={form.instrument_tag} onChange={e => set('instrument_tag', e.target.value)} className="field-input">
+                    {INSTRUMENT_TAG_OPTIONS.map((option) => (
+                      <option key={option.value || 'blank'} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="priority">Priority</label>
+                  <input id="priority" type="number" inputMode="numeric" min="1" max="10" step="1" placeholder="1 = highest" value={form.priority} onChange={e => set('priority', e.target.value)} className="field-input" />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="field-label" htmlFor="notes">Notes</label>
+                  <textarea id="notes" rows={2} placeholder="Any extra details…" value={form.notes} onChange={e => set('notes', e.target.value)} className="field-input resize-none" />
+                </div>
+              </div>
+            </fieldset>
           </div>
 
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Group person name <span className="text-ink-mute">(optional)</span></label>
-            <input
-              type="text"
-              placeholder="e.g. Shiva"
-              value={form.group_person_name}
-              onChange={e => set('group_person_name', e.target.value)}
-              className="field-input"
-            />
-            <p className="text-xs text-ink-mute mt-1.5">Use this when multiple loans should roll up under one person.</p>
-          </div>
+          <aside className="lg:sticky lg:top-6 space-y-3">
+            <div className="card card-pad">
+              <p className="eyebrow">Preview</p>
+              <p className="text-lg font-semibold mt-2 truncate">{form.lender_name || 'New debt'}</p>
+              <dl className="mt-3 text-sm divide-y divide-edge">
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Borrowed</dt><dd className="font-semibold">{inr(principalNum)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Monthly interest</dt><dd className="font-semibold text-danger">{inr(monthlyAmt)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Yearly interest</dt><dd className="font-semibold text-danger">{inr(monthlyAmt * 12)}</dd></div>
+                {emiMonths != null && (
+                  <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Clears with EMI in</dt><dd className="font-semibold text-mint-600">{emiMonths} mo</dd></div>
+                )}
+              </dl>
+            </div>
 
-          {/* Principal */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Amount borrowed (₹)<span className="text-danger ml-0.5">*</span></label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              placeholder="50000"
-              value={form.principal}
-              onChange={e => set('principal', e.target.value)}
-              required
-              className="field-input"
-            />
-          </div>
-
-          {/* Interest rate */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Monthly interest rate (%)<span className="text-danger ml-0.5">*</span></label>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="2"
-              value={form.interest_rate}
-              onChange={e => set('interest_rate', e.target.value)}
-              required
-              className="field-input"
-            />
-            {monthlyAmt > 0 && (
-              <p className="text-xs text-ink-mute mt-1.5">
-                Monthly interest: <span className="text-danger font-medium">{inr(monthlyAmt)}</span>
-              </p>
+            {error && (
+              <div className="callout callout-danger">
+                <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+                <p className="text-xs">{error}</p>
+              </div>
             )}
-          </div>
 
-          {/* EMI amount */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Monthly EMI <span className="text-ink-mute">(optional — for loans)</span></label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              placeholder="e.g. 5000"
-              value={form.emi_amount}
-              onChange={e => set('emi_amount', e.target.value)}
-              className="field-input"
-            />
-            <EmiHint emiAmount={form.emi_amount} monthlyAmt={monthlyAmt} emiMonths={emiMonths} />
-          </div>
-
-          {/* Start date */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Start date<span className="text-danger ml-0.5">*</span></label>
-            <input
-              type="date"
-              value={form.start_date}
-              onChange={e => set('start_date', e.target.value)}
-              required
-              className="field-input"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Category <span className="text-ink-mute">(optional)</span></label>
-              <input
-                type="text"
-                placeholder="e.g. Bank, Family"
-                value={form.category}
-                onChange={e => set('category', e.target.value)}
-                className="field-input"
-              />
+            <div className="flex lg:flex-col gap-2.5">
+              <button type="submit" disabled={saving} className="btn-primary btn-lg flex-1 lg:w-full">
+                {saving ? 'Saving…' : 'Add debt'}
+              </button>
+              <button type="button" onClick={() => router.back()} className="btn-ghost btn-lg flex-1 lg:w-full">Cancel</button>
             </div>
-            <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Debt tag <span className="text-ink-mute">(optional)</span></label>
-              <select
-                value={form.instrument_tag}
-                onChange={e => set('instrument_tag', e.target.value)}
-                className="field-input"
-              >
-                {INSTRUMENT_TAG_OPTIONS.map((option) => (
-                  <option key={option.value || 'blank'} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs text-ink-soft mb-1.5">Priority <span className="text-ink-mute">(optional)</span></label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="10"
-                step="1"
-                placeholder="1 = highest"
-                value={form.priority}
-                onChange={e => set('priority', e.target.value)}
-                className="field-input"
-              />
-            </div>
-          </div>
-
-          {/* Target date (optional) */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Target clearance date <span className="text-ink-mute">(optional)</span></label>
-            <input
-              type="date"
-              value={form.target_date}
-              onChange={e => set('target_date', e.target.value)}
-              className="field-input"
-            />
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="block text-xs text-ink-soft mb-1.5">Notes <span className="text-ink-mute">(optional)</span></label>
-            <textarea
-              rows={2}
-              placeholder="Any extra details…"
-              value={form.notes}
-              onChange={e => set('notes', e.target.value)}
-              className="field-input resize-none"
-            />
-          </div>
-
-          {error && <p className="text-xs text-danger">{error}</p>}
-
-          <div className="flex gap-3 pt-1">
-            <button type="button" onClick={() => router.back()}
-              className="btn-ghost flex-1 py-2.5 rounded-lg text-sm">Cancel</button>
-            <button type="submit" disabled={saving}
-              className="btn-primary flex-1 py-2.5 rounded-lg text-sm font-medium">
-              {saving ? 'Saving…' : 'Add debt'}
-            </button>
-          </div>
-
+          </aside>
         </form>
       </div>
     </Shell>
+  );
+}
+
+function StepHeading({ n, title, optional = false }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="w-7 h-7 rounded-lg bg-ink text-paper text-xs font-semibold flex items-center justify-center">{n}</span>
+      <h2 className="section-title">
+        {title}
+        {optional && <span className="text-ink-mute font-normal text-sm"> · optional</span>}
+      </h2>
+    </div>
   );
 }

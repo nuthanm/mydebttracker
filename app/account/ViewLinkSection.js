@@ -81,10 +81,10 @@ export default function ViewLinkSection() {
 
   return (
     <>
-      <p className="text-[11px] tracking-wider text-ink-mute uppercase mb-2">Private view</p>
-      <div className="bg-paper-card border border-edge rounded-2xl mb-5 px-4 py-3.5">
-        <p className="text-sm">View link</p>
-        <p className="text-xs text-ink-soft mt-1">
+      <p className="eyebrow mb-2 px-1">Private view</p>
+      <div className="card mb-7 p-4">
+        <p className="text-sm font-medium">Read-only view link</p>
+        <p className="text-xs text-ink-mute mt-1 leading-relaxed">
           Generate a private link and a random password. Anyone with both can see these debts and payments, and they cannot add, edit, delete, or export them. Your login stays yours.
         </p>
 
@@ -97,24 +97,24 @@ export default function ViewLinkSection() {
         )}
 
         {issued && (
-          <div className="mt-4 rounded-xl border border-honey-600/30 bg-honey-50 px-3 py-3">
-            <p className="text-sm font-medium text-honey-600">Copy the link and password now</p>
-            <p className="text-[11px] text-honey-600/80 mt-1">
+          <div className="mt-4 callout callout-warn !block">
+            <p className="text-sm font-semibold">Copy the link and password now</p>
+            <p className="text-[11px] mt-1 opacity-90">
               The password is shown only this once. Closing this panel does not reveal it again. Send the password in a separate message from the link when you can.
             </p>
-            <label className="block text-[11px] text-ink-soft mt-3 mb-1">Link</label>
+            <label className="field-label mt-3">Link</label>
             <div className="flex gap-2">
               <input readOnly value={fullLink} className="field-input text-xs" spellCheck={false} />
-              <button type="button" onClick={() => copyText(fullLink, 'Link')} className="text-xs px-3 py-2 rounded-lg border border-edge bg-paper-card">Copy</button>
+              <button type="button" onClick={() => copyText(fullLink, 'Link')} className="btn-ghost btn-sm">Copy</button>
             </div>
-            <label className="block text-[11px] text-ink-soft mt-3 mb-1">Password</label>
+            <label className="field-label mt-3">Password</label>
             <div className="flex gap-2">
               <input readOnly value={issued.password} className="field-input text-xs tracking-wide" spellCheck={false} />
-              <button type="button" onClick={() => copyText(issued.password, 'Password')} className="text-xs px-3 py-2 rounded-lg border border-edge bg-paper-card">Copy</button>
+              <button type="button" onClick={() => copyText(issued.password, 'Password')} className="btn-ghost btn-sm">Copy</button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => copyText(shareText, 'Link and password')} className="btn-primary text-xs px-3 py-2 rounded-lg">Copy both</button>
-              <button type="button" onClick={() => setIssued(null)} className="text-xs px-3 py-2 rounded-lg border border-edge bg-paper-card">I have saved them</button>
+              <button type="button" onClick={() => copyText(shareText, 'Link and password')} className="btn-primary btn-sm">Copy both</button>
+              <button type="button" onClick={() => setIssued(null)} className="btn-ghost btn-sm">I have saved them</button>
             </div>
           </div>
         )}
@@ -123,16 +123,16 @@ export default function ViewLinkSection() {
 
         <div className="mt-4 flex flex-wrap gap-2">
           {!status?.active && (
-            <button type="button" onClick={generate} disabled={busy || status === null} className="btn-primary text-xs px-3 py-2 rounded-lg">
+            <button type="button" onClick={generate} disabled={busy || status === null} className="btn-primary btn-sm">
               {busy ? 'Generating…' : 'Generate view link'}
             </button>
           )}
           {status?.active && confirming !== 'replace' && confirming !== 'revoke' && (
             <>
-              <button type="button" onClick={() => setConfirming('replace')} disabled={busy} className="text-xs px-3 py-2 rounded-lg border border-edge">
+              <button type="button" onClick={() => setConfirming('replace')} disabled={busy} className="btn-ghost btn-sm">
                 Replace link
               </button>
-              <button type="button" onClick={() => setConfirming('revoke')} disabled={busy} className="text-xs px-3 py-2 rounded-lg border border-edge text-danger">
+              <button type="button" onClick={() => setConfirming('revoke')} disabled={busy} className="btn-ghost btn-sm !text-danger">
                 Revoke
               </button>
             </>
@@ -143,8 +143,8 @@ export default function ViewLinkSection() {
           <div className="mt-3 text-xs text-ink-soft">
             <p>This turns off the current link and password immediately.</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={generate} disabled={busy} className="btn-primary text-xs px-3 py-2 rounded-lg">{busy ? 'Replacing…' : 'Replace now'}</button>
-              <button type="button" onClick={() => setConfirming('')} className="text-xs px-3 py-2 rounded-lg border border-edge">Cancel</button>
+              <button type="button" onClick={generate} disabled={busy} className="btn-primary btn-sm">{busy ? 'Replacing…' : 'Replace now'}</button>
+              <button type="button" onClick={() => setConfirming('')} className="btn-ghost btn-sm">Cancel</button>
             </div>
           </div>
         )}
@@ -153,8 +153,8 @@ export default function ViewLinkSection() {
           <div className="mt-3 text-xs text-ink-soft">
             <p>Anyone using this link will lose access immediately.</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={revoke} disabled={busy} className="text-xs px-3 py-2 rounded-lg bg-danger text-paper font-medium">{busy ? 'Revoking…' : 'Revoke now'}</button>
-              <button type="button" onClick={() => setConfirming('')} className="text-xs px-3 py-2 rounded-lg border border-edge">Cancel</button>
+              <button type="button" onClick={revoke} disabled={busy} className="btn-danger btn-sm">{busy ? 'Revoking…' : 'Revoke now'}</button>
+              <button type="button" onClick={() => setConfirming('')} className="btn-ghost btn-sm">Cancel</button>
             </div>
           </div>
         )}

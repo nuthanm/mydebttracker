@@ -5,23 +5,30 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import Toaster from './Toast';
 import ConfirmDialog from './ConfirmDialog';
+import Icon, { BrandMark } from './Icon';
+import ThemeToggle from './ThemeToggle';
 
 const NAV_ITEMS = [
-  { key: 'home',     label: 'Home',              href: '/home',                     icon: 'home' },
-  { key: 'debts',    label: 'Debts',             href: '/debts',                    icon: 'list' },
-  { key: 'account',  label: 'Account',           href: '/account',                  icon: 'user' },
-  { key: 'security', label: 'Security Activity', href: '/account/security-activity', icon: 'shield' },
+  { key: 'home',     label: 'Home',     href: '/home',                     icon: 'home' },
+  { key: 'debts',    label: 'Debts',    href: '/debts',                    icon: 'list' },
+  { key: 'account',  label: 'Account',  href: '/account',                  icon: 'user' },
+  { key: 'security', label: 'Security', href: '/account/security-activity', icon: 'shield' },
 ];
 
-const MOBILE_NAV = NAV_ITEMS.filter((item) => item.key !== 'security');
 const NAV_ORDER_KEY = 'mdt-nav-order';
 const SIDEBAR_COLLAPSED_KEY = 'mdt-sidebar-collapsed';
 
+function readStorage(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStorage(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* ignore */ }
+}
+
 function loadNavOrder() {
-  if (typeof window === 'undefined') return NAV_ITEMS;
+  const saved = readStorage(NAV_ORDER_KEY);
+  if (!saved) return NAV_ITEMS;
   try {
-    const saved = localStorage.getItem(NAV_ORDER_KEY);
-    if (!saved) return NAV_ITEMS;
     const keys = JSON.parse(saved);
     if (!Array.isArray(keys)) return NAV_ITEMS;
     const map = new Map(NAV_ITEMS.map((item) => [item.key, item]));
@@ -35,17 +42,10 @@ function loadNavOrder() {
   }
 }
 
-function NavIcon({ name }) {
-  const common = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (name === 'home')   return (<svg {...common}><path d="M3 9.5L12 3l9 6.5V21H3z"/><path d="M9 21V12h6v9"/></svg>);
-  if (name === 'list')   return (<svg {...common}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>);
-  if (name === 'user')   return (<svg {...common}><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>);
-  if (name === 'shield') return (<svg {...common}><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6l8-3z"/><path d="M9.5 12.5l1.8 1.8 3.7-3.8"/></svg>);
-  if (name === 'plus')   return (<svg {...common}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>);
-  if (name === 'grip')   return (<svg {...common} width={14} height={14}><circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>);
-  if (name === 'chevron-left')  return (<svg {...common} width={16} height={16}><polyline points="15 18 9 12 15 6"/></svg>);
-  if (name === 'chevron-right') return (<svg {...common} width={16} height={16}><polyline points="9 18 15 12 9 6"/></svg>);
-  return null;
+function isActive(item, pathname) {
+  if (item.key === 'account') return pathname === '/account';
+  if (item.key === 'debts') return pathname === '/debts' || (pathname.startsWith('/debts/') && pathname !== '/debts/new');
+  return pathname.startsWith(item.href);
 }
 
 function DragHandle() {
@@ -63,13 +63,17 @@ function DragHandle() {
       onDragEnd={(e) => {
         e.currentTarget.closest('[data-nav-key]')?.classList.remove('opacity-40');
       }}
-      className="shrink-0 cursor-grab active:cursor-grabbing text-ink-mute/50 hover:text-ink-mute opacity-0 group-hover/nav:opacity-100 transition-opacity"
+      className="absolute -left-3 top-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing text-ink-mute/60 hover:text-ink-mute opacity-0 group-hover/nav:opacity-100 transition-opacity"
       title="Drag to reorder"
-      aria-label="Drag to reorder"
+      aria-hidden="true"
     >
-      <NavIcon name="grip" />
+      <Icon name="grip" size={13} />
     </span>
   );
+}
+
+function initialsOf(name) {
+  return (name || '?').split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?';
 }
 
 export default function Shell({ children, user }) {
@@ -77,18 +81,16 @@ export default function Shell({ children, user }) {
   const [navItems, setNavItems] = useState(NAV_ITEMS);
   const [collapsed, setCollapsed] = useState(false);
   const [dragOverKey, setDragOverKey] = useState(null);
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setNavItems(loadNavOrder());
-    setCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true');
-    setHydrated(true);
+    setCollapsed(readStorage(SIDEBAR_COLLAPSED_KEY) === 'true');
   }, []);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      writeStorage(SIDEBAR_COLLAPSED_KEY, String(next));
       return next;
     });
   }, []);
@@ -102,39 +104,48 @@ export default function Shell({ children, user }) {
       if (fromIdx < 0 || toIdx < 0) return prev;
       const [moved] = next.splice(fromIdx, 1);
       next.splice(toIdx, 0, moved);
-      localStorage.setItem(NAV_ORDER_KEY, JSON.stringify(next.map((item) => item.key)));
+      writeStorage(NAV_ORDER_KEY, JSON.stringify(next.map((item) => item.key)));
       return next;
     });
   }, []);
 
-  const initials = (user?.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
-  const sidebarWidth = collapsed ? 'md:w-[4.5rem]' : 'md:w-60';
+  const initials = initialsOf(user?.name);
+  const addActive = pathname === '/debts/new';
 
   return (
     <div className="min-h-screen md:flex">
       <Toaster />
       <ConfirmDialog />
 
-      {/* Desktop sidebar — sticky, collapsible, reorderable */}
+      {/* ── Desktop sidebar ─────────────────────────────────────────── */}
       <aside
-        className={`hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:shrink-0 md:border-r md:border-edge md:bg-paper-tint md:py-5 transition-[width] duration-200 overflow-hidden ${sidebarWidth}`}
+        className={`hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:shrink-0 border-r border-edge bg-paper-raised transition-[width] duration-200 ${collapsed ? 'md:w-[4.5rem]' : 'md:w-64'}`}
+        aria-label="Sidebar"
       >
-        <Link
-          href="/home"
-          className={`flex items-center gap-2 mb-2 border-b border-edge pb-4 ${collapsed ? 'justify-center px-2 mx-2' : 'px-3 mx-3'}`}
-          title="My Debt Tracker"
-        >
-          <div className="w-9 h-9 shrink-0 rounded-xl bg-ink text-paper flex items-center justify-center font-medium">₹</div>
-          {!collapsed && <div className="font-medium truncate">My Debt Tracker</div>}
-        </Link>
+        <div className={`flex items-center h-16 shrink-0 ${collapsed ? 'justify-center px-2' : 'px-5 justify-between'}`}>
+          <Link href="/home" className="flex items-center gap-2.5 min-w-0" title="My Debt Tracker">
+            <BrandMark size={32} />
+            {!collapsed && <span className="font-semibold tracking-tight truncate">My Debt Tracker</span>}
+          </Link>
+        </div>
 
-        <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-2' : 'px-3'}`} aria-label="Main navigation">
-          {(hydrated ? navItems : NAV_ITEMS).map((item) => {
-            const active = item.key === 'account'
-              ? pathname === '/account'
-              : pathname.startsWith(item.href);
+        <div className={`shrink-0 pb-3 ${collapsed ? 'px-3' : 'px-4'}`}>
+          <Link
+            href="/debts/new"
+            title={collapsed ? 'Add debt' : undefined}
+            aria-label="Add debt"
+            className={`btn-primary w-full rounded-xl text-sm ${collapsed ? 'h-10 px-0' : 'h-10 px-4'} ${addActive ? 'ring-2 ring-mint-600/30' : ''}`}
+          >
+            <Icon name="plus" size={16} strokeWidth={2.2} />
+            {!collapsed && 'Add debt'}
+          </Link>
+        </div>
+
+        <nav className={`flex-1 overflow-y-auto pt-2 ${collapsed ? 'px-3' : 'px-4'}`} aria-label="Main navigation">
+          {!collapsed && <p className="eyebrow px-3 mb-2">Menu</p>}
+          {navItems.map((item) => {
+            const active = isActive(item, pathname);
             const isDragOver = dragOverKey === item.key;
-
             return (
               <div
                 key={item.key}
@@ -153,92 +164,120 @@ export default function Shell({ children, user }) {
                   const fromKey = e.dataTransfer.getData('text/plain');
                   if (fromKey) reorderNav(fromKey, item.key);
                 }}
-                className={`group/nav mb-1 rounded-lg transition-colors ${isDragOver && !collapsed ? 'ring-2 ring-sky-600/30 bg-paper-card/60' : ''}`}
+                className={`group/nav relative mb-0.5 rounded-xl transition-colors ${isDragOver && !collapsed ? 'ring-2 ring-mint-600/30' : ''}`}
               >
-                <div className={`flex items-center ${collapsed ? '' : 'gap-0.5'}`}>
-                  {!collapsed && <DragHandle />}
-                  <Link
-                    href={item.href}
-                    title={collapsed ? item.label : undefined}
-                    className={`flex flex-1 items-center rounded-lg text-sm transition ${
-                      collapsed ? 'justify-center px-2 py-2.5' : 'gap-2 px-2 py-2.5'
-                    } ${active ? 'bg-paper-card text-ink font-medium shadow-sm' : 'text-ink-soft hover:bg-paper-card/60'}`}
-                  >
-                    <span className={collapsed ? '' : 'shrink-0'}><NavIcon name={item.icon} /></span>
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </Link>
-                </div>
+                {!collapsed && <DragHandle />}
+                <Link
+                  href={item.href}
+                  title={collapsed ? item.label : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex items-center rounded-xl text-sm transition-colors ${
+                    collapsed ? 'justify-center h-10' : 'gap-3 px-3 h-10'
+                  } ${active
+                    ? 'bg-paper-card text-ink font-semibold shadow-card ring-1 ring-edge'
+                    : 'text-ink-soft hover:text-ink hover:bg-paper-tint'}`}
+                >
+                  {active && !collapsed && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-mint-600" aria-hidden="true" />}
+                  <Icon name={item.icon} size={18} className={active ? 'text-mint-600' : ''} />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </Link>
               </div>
             );
           })}
         </nav>
 
-        <div className={`shrink-0 space-y-2 pt-2 ${collapsed ? 'px-2' : 'px-3'}`}>
+        <div className={`shrink-0 border-t border-edge py-3 space-y-1 ${collapsed ? 'px-3' : 'px-4'}`}>
+          <ThemeToggle compact={collapsed} className="w-full" />
           <Link
-            href="/debts/new"
-            title={collapsed ? 'Add debt' : undefined}
-            className={`flex items-center justify-center gap-1.5 bg-ink text-paper hover:bg-ink/90 py-2.5 rounded-full text-sm font-medium transition ${
-              collapsed ? 'px-2' : 'px-4 mx-1'
-            }`}
+            href="/account"
+            title={collapsed ? (user?.name || 'Account') : undefined}
+            className={`flex items-center rounded-xl hover:bg-paper-tint transition-colors ${collapsed ? 'justify-center py-1.5' : 'gap-2.5 px-2 py-2'}`}
           >
-            {collapsed ? <NavIcon name="plus" /> : '+ Add debt'}
+            <span className="w-8 h-8 shrink-0 rounded-full bg-mint-50 text-mint-700 ring-1 ring-mint-600/20 flex items-center justify-center text-xs font-semibold">
+              {initials}
+            </span>
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block text-sm font-medium truncate">{user?.name || 'Your account'}</span>
+                {user?.mobile && <span className="block text-[11px] text-ink-mute truncate">{user.mobile}</span>}
+              </span>
+            )}
           </Link>
-
           <button
             type="button"
             onClick={toggleCollapsed}
-            className={`flex items-center justify-center w-full py-2 rounded-lg text-ink-mute hover:bg-paper-card/60 hover:text-ink-soft transition ${collapsed ? '' : 'gap-2 text-xs'}`}
+            className={`flex items-center w-full rounded-lg text-ink-mute hover:text-ink hover:bg-paper-tint transition ${collapsed ? 'justify-center h-9' : 'gap-2 px-2 h-9 text-xs'}`}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <NavIcon name={collapsed ? 'chevron-right' : 'chevron-left'} />
+            <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={16} />
             {!collapsed && <span>Collapse</span>}
           </button>
         </div>
       </aside>
 
-      {/* Main content — scrolls independently */}
+      {/* ── Main column ─────────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Mobile header */}
-        <header className="md:hidden sticky top-0 z-20 bg-paper-card border-b border-edge px-4 py-3 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-20 bg-paper/85 backdrop-blur-md border-b border-edge px-4 h-14 flex items-center justify-between">
           <Link href="/home" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-ink text-paper flex items-center justify-center font-medium text-xs">₹</div>
-            <div className="text-sm font-medium">My Debt Tracker</div>
+            <BrandMark size={28} />
+            <span className="text-sm font-semibold tracking-tight">My Debt Tracker</span>
           </Link>
-          <Link href="/debts/new"
-            className="flex items-center gap-1.5 bg-ink text-paper hover:bg-ink/90 px-3 py-1.5 rounded-full text-xs font-medium">
-            + Add debt
-          </Link>
+          <div className="flex items-center gap-1">
+            <ThemeToggle compact />
+            <Link
+              href="/account"
+              aria-label="Account"
+              className="w-8 h-8 rounded-full bg-mint-50 text-mint-700 ring-1 ring-mint-600/20 flex items-center justify-center text-[11px] font-semibold"
+            >
+              {initials}
+            </Link>
+          </div>
         </header>
 
-        {/* Desktop top bar */}
-        <header className="hidden md:flex sticky top-0 z-20 bg-paper-card border-b border-edge px-6 h-14 items-center justify-end shrink-0">
-          <Link href="/account"
-            className="w-8 h-8 rounded-full bg-ember-50 text-ember-600 flex items-center justify-center text-xs font-medium hover:ring-2 hover:ring-ember-200">
-            {initials}
-          </Link>
-        </header>
-
-        <div className="flex-1 anim-fade pb-24 md:pb-0 overflow-y-auto">
+        <div className="flex-1 anim-fade pb-28 md:pb-10">
           {children}
         </div>
 
-        {/* Mobile bottom nav */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 bg-paper-card border-t border-edge z-30 flex items-center px-2 py-1.5">
-          {MOBILE_NAV.map(item => {
-            const active = item.key === 'account'
-              ? pathname === '/account' || pathname.startsWith('/account/')
-              : pathname.startsWith(item.href);
-            return (
-              <Link key={item.key} href={item.href}
-                className={`flex-1 flex flex-col items-center gap-1 py-1.5 text-[11px] ${active ? 'text-ink font-medium' : 'text-ink-mute'}`}>
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center transition ${active ? 'bg-ink text-paper' : 'bg-transparent'}`}>
-                  <NavIcon name={item.icon} />
-                </span>
-                {item.label}
-              </Link>
-            );
-          })}
+        {/* Mobile bottom nav with a centred add button */}
+        <nav
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-card/95 backdrop-blur-md border-t border-edge safe-bottom"
+          aria-label="Main navigation"
+        >
+          <div className="grid grid-cols-5 items-end px-2 pt-1.5 pb-1.5">
+            {[NAV_ITEMS[0], NAV_ITEMS[1], null, NAV_ITEMS[3], NAV_ITEMS[2]].map((item) => {
+              if (!item) {
+                return (
+                  <Link
+                    key="add"
+                    href="/debts/new"
+                    aria-label="Add debt"
+                    className="flex flex-col items-center gap-1 text-[10.5px] font-medium text-ink"
+                  >
+                    <span className="-mt-6 w-12 h-12 rounded-2xl bg-ink text-paper flex items-center justify-center shadow-lift ring-4 ring-paper">
+                      <Icon name="plus" size={20} strokeWidth={2.2} />
+                    </span>
+                    Add
+                  </Link>
+                );
+              }
+              const active = isActive(item, pathname);
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex flex-col items-center gap-1 py-1 text-[10.5px] ${active ? 'text-ink font-semibold' : 'text-ink-mute'}`}
+                >
+                  <span className={`w-10 h-7 rounded-full flex items-center justify-center transition ${active ? 'bg-mint-50 text-mint-700' : ''}`}>
+                    <Icon name={item.icon} size={18} />
+                  </span>
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
         </nav>
       </main>
     </div>

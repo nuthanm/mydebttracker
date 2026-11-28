@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Shell from '@/components/Shell';
+import Icon from '@/components/Icon';
 import { toast } from '@/components/Toast';
 import { inr, inrShort, fmtDate, fmtMonthYear, statusColor, statusLabel } from '@/lib/format';
 import { getAccruedMonthsCount } from '@/lib/debtInterest';
@@ -13,12 +14,6 @@ function instrumentTagLabel(value) {
   if (value === 'short_term') return 'Short term';
   if (value === 'long_term') return 'Long term';
   return value || '';
-}
-
-function alertTone(status) {
-  return status === 'overdue'
-    ? 'bg-danger/10 border-danger/20 text-danger'
-    : 'bg-honey-50 border-honey-600/20 text-honey-600';
 }
 
 function priorityLabel(value) {
@@ -250,324 +245,303 @@ export default function DebtsClient({
     }
   };
 
+  const totalVisibleOwed = filtered.reduce((sum, d) => sum + Number(d.outstanding_total || 0), 0);
+  const clearBulk = () => {
+    setSelectedIds([]);
+    setBulkGroupPerson('');
+    setBulkCategory('');
+    setBulkTag('');
+    setBulkPriority('');
+  };
+
   const content = (
-      <div className="px-4 md:px-8 py-5 md:py-6 max-w-5xl mx-auto w-full">
-        <div className="flex items-center justify-between mb-4 gap-3">
+      <div className="px-4 md:px-8 py-5 md:py-8 max-w-5xl mx-auto w-full space-y-5">
+        <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="text-xl font-medium">All debts</h1>
-            <p className="text-xs text-ink-mute mt-1">Track category, payoff priority, and upcoming target alerts.</p>
+            <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight">All debts</h1>
+            <p className="text-sm text-ink-mute mt-1">
+              {loading ? 'Loading…' : `${filtered.length} shown · ${inr(totalVisibleOwed)} owed`}
+            </p>
           </div>
           {!readOnly && (
-            <Link href="/debts/new" className="btn-primary py-1.5 px-3 rounded-lg text-xs font-medium whitespace-nowrap">
-              + Add
+            <Link href="/debts/new" className="btn-primary btn-md">
+              <Icon name="plus" size={15} strokeWidth={2.2} /> Add debt
             </Link>
           )}
         </div>
 
         {alerts.length > 0 && (
-          <div className="mb-4 space-y-2">
+          <div className="space-y-2">
             {alerts.slice(0, 3).map((debt) => (
               <Link
                 key={debt.id}
                 href={debtHref(debt.id)}
-                className={`block rounded-2xl border px-4 py-3 ${alertTone(debt.urgency_status)}`}
+                className={`callout ${debt.urgency_status === 'overdue' ? 'callout-danger' : 'callout-warn'} hover:brightness-[0.98] transition`}
               >
-                <div className="flex items-start gap-3">
-                  <span className="text-danger mt-0.5" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                      <line x1="12" y1="9" x2="12" y2="13" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{debt.lender_name}</p>
-                    <p className="text-xs mt-1">{debt.urgency_message} · target {fmtDate(debt.target_date)}</p>
-                  </div>
+                <Icon name={debt.urgency_status === 'overdue' ? 'alert' : 'clock'} size={17} className="mt-0.5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{debt.lender_name}</p>
+                  <p className="text-xs mt-0.5 opacity-90">{debt.urgency_message} · target {fmtDate(debt.target_date)}</p>
                 </div>
+                <Icon name="chevron-right" size={16} className="self-center shrink-0 opacity-60" />
               </Link>
             ))}
           </div>
         )}
 
-        <div className="grid md:grid-cols-[1fr,180px,180px,170px] gap-3 mb-4">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by lender, group person, notes, or category"
-            className="field-input"
-          />
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="field-input">
-            <option value="all">All categories</option>
-            {categories.map((category) => (
-              <option key={category} value={category}>{category}</option>
-            ))}
-          </select>
-          <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="field-input">
-            <option value="all">All tags</option>
-            {instrumentTags.map((tag) => (
-              <option key={tag} value={tag}>{instrumentTagLabel(tag)}</option>
-            ))}
-          </select>
-          <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="field-input">
-            <option value="all">All priorities</option>
-            <option value="none">No priority</option>
-            {priorities.map((priority) => (
-              <option key={priority} value={priority}>P{priority}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex gap-2 mb-4 flex-wrap items-center justify-between">
-          <div className="flex gap-2 flex-wrap">
-            {['all', 'active', 'cleared'].map(f => (
-              <button key={f} onClick={() => setFilter(f)} className={`chip text-xs capitalize ${filter === f ? 'on' : ''}`}>
-                {f}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2 items-center">
-            <button onClick={() => setViewMode('list')} className={`chip text-xs ${viewMode === 'list' ? 'on' : ''}`}>List view</button>
-            <button onClick={() => setViewMode('tile')} className={`chip text-xs ${viewMode === 'tile' ? 'on' : ''}`}>Tile view</button>
-            {!readOnly && (
-              <button
-                type="button"
-                onClick={handleCopyDebtsList}
-                className="snapshot-action flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium"
-                title="Copy debts list as image"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-                Copy this section
-              </button>
-            )}
-          </div>
-        </div>
-
-        {!readOnly && (
-        <section className="bg-paper-card border border-edge rounded-2xl p-3.5 mb-4">
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-[auto,minmax(0,1fr),minmax(0,1fr),180px,180px,auto,auto] items-center">
-            <label className="flex items-center gap-2 text-xs text-ink-soft">
-              <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} className="accent-ink" />
-              Select visible
-            </label>
-            <input
-              type="text"
-              value={bulkGroupPerson}
-              onChange={(e) => setBulkGroupPerson(e.target.value)}
-              placeholder="Bulk group person (leave blank to skip)"
-              className="field-input"
-            />
-            <input
-              type="text"
-              value={bulkCategory}
-              onChange={(e) => setBulkCategory(e.target.value)}
-              placeholder="Bulk category (leave blank to skip)"
-              className="field-input"
-            />
-            <select value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} className="field-input">
-              <option value="">Bulk tag (skip)</option>
-              <option value="none">Clear tag</option>
-              <option value="temp">Temp</option>
-              <option value="short_term">Short term</option>
-              <option value="long_term">Long term</option>
-            </select>
-            <select value={bulkPriority} onChange={(e) => setBulkPriority(e.target.value)} className="field-input">
-              <option value="">Bulk priority (skip)</option>
-              <option value="none">Clear priority</option>
-              {[1,2,3,4,5,6,7,8,9,10].map((value) => (
-                <option key={value} value={value}>P{value}</option>
+        {/* ── Toolbar ── */}
+        <section className="card p-3 space-y-3" aria-label="Search and filters">
+          <div className="grid md:grid-cols-[1fr,auto,auto,auto] gap-2">
+            <div className="search-field">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search lender, person, notes or category"
+                aria-label="Search debts"
+                className="field-input"
+              />
+            </div>
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category" className="field-input md:w-44">
+              <option value="all">All categories</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>{category}</option>
               ))}
             </select>
-            <p className="text-xs text-ink-mute" aria-live="polite" aria-label="Selected items count and priority filter status">
-              {selectedIds.length} selected · {priorityLabel(priorityFilter)}
-            </p>
-            <button
-              onClick={handleBulkApply}
-              disabled={bulkSaving || selectedIds.length === 0}
-              className="btn-primary py-2 px-3 rounded-lg text-xs font-medium whitespace-nowrap"
-            >
-              {bulkSaving ? 'Applying…' : 'Apply bulk update'}
-            </button>
+            <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} aria-label="Tag" className="field-input md:w-36">
+              <option value="all">All tags</option>
+              {instrumentTags.map((tag) => (
+                <option key={tag} value={tag}>{instrumentTagLabel(tag)}</option>
+              ))}
+            </select>
+            <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} aria-label="Priority" className="field-input md:w-36">
+              <option value="all">All priorities</option>
+              <option value="none">No priority</option>
+              {priorities.map((priority) => (
+                <option key={priority} value={priority}>P{priority}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2 flex-wrap items-center justify-between">
+            <div className="seg" role="group" aria-label="Status">
+              {['active', 'cleared', 'all'].map(f => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>
+              ))}
+            </div>
+            <div className="flex gap-2 items-center">
+              <div className="seg" role="group" aria-label="Layout">
+                <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} title="List view"><Icon name="rows" size={14} /><span className="hidden sm:inline">List</span></button>
+                <button type="button" aria-pressed={viewMode === 'tile'} onClick={() => setViewMode('tile')} title="Tile view"><Icon name="grid" size={14} /><span className="hidden sm:inline">Tiles</span></button>
+              </div>
+              {!readOnly && (
+                <button type="button" onClick={handleCopyDebtsList} className="snapshot-action rounded-lg px-2.5 py-1.5 text-xs font-medium" title="Copy debts list as image">
+                  <Icon name="copy" size={13} /> <span className="hidden sm:inline">Copy image</span>
+                </button>
+              )}
+            </div>
           </div>
         </section>
+
+        {/* ── Bulk edit (only while something is selected) ── */}
+        {!readOnly && selectedIds.length > 0 && (
+          <section className="sticky top-16 md:top-4 z-10 card p-3 shadow-lift border-mint-600/30 animate-pop-in" aria-label="Bulk update">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <p className="text-sm font-semibold" aria-live="polite">
+                {selectedIds.length} selected <span className="text-ink-mute font-normal">· {priorityLabel(priorityFilter)}</span>
+              </p>
+              <button type="button" onClick={clearBulk} className="text-xs font-medium text-ink-mute hover:text-ink inline-flex items-center gap-1">
+                <Icon name="x" size={13} /> Clear
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr,1fr,9rem,9rem,auto]">
+              <input type="text" value={bulkGroupPerson} onChange={(e) => setBulkGroupPerson(e.target.value)} placeholder="Set group person" aria-label="Bulk group person" className="field-input" />
+              <input type="text" value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} placeholder="Set category" aria-label="Bulk category" className="field-input" />
+              <select value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} aria-label="Bulk tag" className="field-input">
+                <option value="">Tag: keep</option>
+                <option value="none">Clear tag</option>
+                <option value="temp">Temp</option>
+                <option value="short_term">Short term</option>
+                <option value="long_term">Long term</option>
+              </select>
+              <select value={bulkPriority} onChange={(e) => setBulkPriority(e.target.value)} aria-label="Bulk priority" className="field-input">
+                <option value="">Priority: keep</option>
+                <option value="none">Clear priority</option>
+                {[1,2,3,4,5,6,7,8,9,10].map((value) => (
+                  <option key={value} value={value}>P{value}</option>
+                ))}
+              </select>
+              <button onClick={handleBulkApply} disabled={bulkSaving} className="btn-primary btn-md">
+                {bulkSaving ? 'Applying…' : 'Apply'}
+              </button>
+            </div>
+          </section>
         )}
 
         {loading && (
-          <div className="space-y-3">
-            {[1,2,3].map(i => (
-              <div key={i} className="h-20 bg-paper-tint rounded-xl animate-pulse" />
-            ))}
+          <div className="space-y-3" aria-busy="true">
+            {[1,2,3].map(i => <div key={i} className="skeleton h-28 rounded-2xl" />)}
           </div>
         )}
 
         {!loading && filtered.length === 0 && (
-          <div className="text-center py-16">
-            <p className="text-ink-mute text-sm mb-4">No debts found.</p>
+          <div className="card py-16 px-4 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-paper-tint text-ink-mute flex items-center justify-center mb-3">
+              <Icon name="search" size={20} />
+            </div>
+            <p className="font-semibold">No debts found</p>
+            <p className="text-sm text-ink-mute mt-1">Try a different search or filter.</p>
             {!readOnly && (
-              <Link href="/debts/new" className="btn-primary py-2 px-5 rounded-lg text-sm inline-block">
-                Add a debt
+              <Link href="/debts/new" className="btn-primary btn-md mt-5">
+                <Icon name="plus" size={15} strokeWidth={2.2} /> Add a debt
               </Link>
             )}
           </div>
         )}
 
+        {!loading && filtered.length > 0 && !readOnly && (
+          <label className="flex items-center gap-2 text-xs text-ink-soft px-1 cursor-pointer select-none w-fit">
+            <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+            Select all {filtered.length} shown
+          </label>
+        )}
+
         {!loading && groupedDebts.length > 0 && (
-          <section className="mb-4 space-y-3">
-            <h2 className="text-sm font-medium">Grouped by person</h2>
+          <section className="space-y-3">
+            <h2 className="eyebrow px-1">Grouped by person</h2>
             {groupedDebts.map((group) => (
-              <div key={group.group_person_name} className="bg-paper-card border border-edge rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div>
-                    <p className="text-sm font-medium">{group.group_person_name}</p>
-                    <p className="text-xs text-ink-mute mt-1">{group.debts.length} debt{group.debts.length !== 1 ? 's' : ''}</p>
+              <div key={group.group_person_name} className="card overflow-hidden">
+                <div className="flex items-start justify-between gap-3 flex-wrap p-4 bg-paper-raised border-b border-edge">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0"><Icon name="users" size={17} /></span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">{group.group_person_name}</p>
+                      <p className="text-xs text-ink-mute">{group.debts.length} debt{group.debts.length !== 1 ? 's' : ''} · {inr(group.total_monthly_interest)}/mo interest</p>
+                    </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-ink-mute">Group total owed</p>
-                    <p className="text-sm font-medium">{inr(group.total_owed)}</p>
+                    <p className="text-[11px] text-ink-mute">Group total owed</p>
+                    <p className="text-lg font-semibold tracking-tight">{inr(group.total_owed)}</p>
                   </div>
                 </div>
 
-                <div className="mt-2 text-[11px] text-ink-mute flex flex-wrap gap-x-4 gap-y-1">
-                  <span>Borrowed: <span className="text-ink font-medium">{inr(group.total_principal)}</span></span>
-                  <span>Current principal: <span className="text-ink font-medium">{inr(group.total_current_principal)}</span></span>
-                  <span>Interest paid: <span className="text-sky-600 font-medium">{inr(group.total_interest_paid)}</span></span>
-                  <span>Unpaid interest: <span className="text-danger font-medium">{inr(group.total_unpaid_interest)}</span></span>
-                  <span>Monthly interest: <span className="text-danger font-medium">{inr(group.total_monthly_interest)}</span></span>
+                <div className="px-4 py-2.5 text-[11px] text-ink-mute flex flex-wrap gap-x-5 gap-y-1 border-b border-edge">
+                  <span>Borrowed <span className="text-ink font-semibold">{inr(group.total_principal)}</span></span>
+                  <span>Principal <span className="text-ink font-semibold">{inr(group.total_current_principal)}</span></span>
+                  <span>Interest paid <span className="text-sky-600 font-semibold">{inr(group.total_interest_paid)}</span></span>
+                  <span>Unpaid interest <span className="text-danger font-semibold">{inr(group.total_unpaid_interest)}</span></span>
                 </div>
 
-                <div className="mt-3 space-y-2">
+                <ul className="divide-y divide-edge">
                   {group.debts.map((debt) => {
                     const interestMonths = getAccruedMonthsCount(debt.interest_start_month, debt.interest_to_month);
                     return (
-                      <Link
-                        key={debt.id}
-                        href={debtHref(debt.id)}
-                        className="block rounded-xl border border-edge px-3 py-2.5 hover:border-ink-soft transition"
-                      >
-                        <div className="flex items-start justify-between gap-3">
+                      <li key={debt.id} className="flex items-center gap-3 px-4 hover:bg-paper-raised transition-colors">
+                        {!readOnly && (
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(debt.id)}
+                            onChange={() => toggleSelectDebt(debt.id)}
+                            aria-label={`Select ${debt.lender_name}`}
+                          />
+                        )}
+                        <Link href={debtHref(debt.id)} className="flex-1 min-w-0 flex items-start justify-between gap-3 py-3">
                           <div className="min-w-0">
-                            <p className="text-xs font-medium truncate">{debt.lender_name}</p>
-                            <p className="text-[11px] text-ink-mute mt-1">
-                              {debt.interest_rate}% /mo · {inr(debt.principal)} · from {fmtMonthYear(debt.start_date)}
-                            </p>
-                            <p className="text-[11px] text-ink-mute mt-0.5">
-                              Interest paid: <span className="text-sky-600 font-medium">{inr(debt.total_interest_paid)}</span>
-                              {debt.interest_start_month && debt.interest_to_month && (
-                                <span> · timeline {fmtMonthYear(debt.interest_start_month)} – {fmtMonthYear(debt.interest_to_month)} ({interestMonths} mo)</span>
-                              )}
+                            <p className="text-sm font-medium truncate">{debt.lender_name}</p>
+                            <p className="text-[11px] text-ink-mute mt-0.5 truncate">
+                              {debt.interest_rate}% / mo · {inr(debt.principal)} · from {fmtMonthYear(debt.start_date)}
+                              {debt.interest_start_month && debt.interest_to_month ? ` · ${interestMonths} mo accrued` : ''}
                             </p>
                           </div>
                           <div className="text-right flex-shrink-0">
-                            <p className="text-xs text-ink-mute">Owed</p>
-                            <p className="text-xs font-medium">{inr(debt.outstanding_total)}</p>
+                            <p className="text-sm font-semibold">{inr(debt.outstanding_total)}</p>
+                            <p className="text-[10.5px] text-sky-600">{inrShort(debt.total_interest_paid)} int. paid</p>
                           </div>
-                        </div>
-                      </Link>
+                        </Link>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </div>
             ))}
           </section>
         )}
 
         {!loading && ungroupedDebts.length > 0 && (
-          <div data-copy-tile="debts-list" className={viewMode === 'tile' ? 'grid sm:grid-cols-2 gap-3' : 'space-y-3'}>
-            {ungroupedDebts.map(d => {
-              const unpaidInterest = Number(d.unpaid_interest || 0);
-              const totalOwed = Number(d.outstanding_total || Number(d.current_principal || 0) + unpaidInterest);
-              const interestMonths = getAccruedMonthsCount(d.interest_start_month, d.interest_to_month);
+          <section className="space-y-3">
+            {groupedDebts.length > 0 && <h2 className="eyebrow px-1">Individual debts</h2>}
+            <div data-copy-tile="debts-list" className={viewMode === 'tile' ? 'grid sm:grid-cols-2 gap-3' : 'space-y-3'}>
+              {ungroupedDebts.map(d => {
+                const unpaidInterest = Number(d.unpaid_interest || 0);
+                const totalOwed = Number(d.outstanding_total || Number(d.current_principal || 0) + unpaidInterest);
+                const interestMonths = getAccruedMonthsCount(d.interest_start_month, d.interest_to_month);
+                const selected = selectedIds.includes(d.id);
 
-              return (
-                <div key={d.id} className="flex gap-2 items-start">
-                  {!readOnly && (
-                    <label className="mt-4">
+                return (
+                  <div key={d.id} className={`card card-link relative flex flex-col ${selected ? 'ring-2 ring-mint-600/40 border-mint-600/40' : ''}`}>
+                    {!readOnly && (
                       <input
                         type="checkbox"
-                        checked={selectedIds.includes(d.id)}
+                        checked={selected}
                         onChange={() => toggleSelectDebt(d.id)}
-                        className="accent-ink"
+                        aria-label={`Select ${d.lender_name}`}
+                        className="absolute left-4 top-[1.15rem] z-10"
                       />
-                    </label>
-                  )}
-                  <div className="flex-1">
-                    <Link
-                      href={debtHref(d.id)}
-                      className={`block bg-paper-card border border-edge rounded-2xl p-4 hover:border-ink-soft transition ${viewMode === 'tile' ? 'h-full' : ''}`}
-                    >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <p className="font-medium text-sm truncate">{d.lender_name}</p>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColor(d.status)}`}>
-                            {statusLabel(d.status)}
-                          </span>
-                          {d.category && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-medium">
-                              {d.category}
-                            </span>
-                          )}
-                          {d.instrument_tag && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">
-                              {instrumentTagLabel(d.instrument_tag)}
-                            </span>
-                          )}
-                          {d.priority != null && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-plum-50 text-plum-600 font-medium">
-                              P{d.priority}
-                            </span>
-                          )}
-                          {d.group_person_name && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-medium">
-                              Group: {d.group_person_name}
-                            </span>
+                    )}
+                    <Link href={debtHref(d.id)} className={`block flex-1 p-4 ${readOnly ? '' : 'pl-11'}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-[15px] truncate">{d.lender_name}</p>
+                            <span className={`badge ${statusColor(d.status)}`}>{statusLabel(d.status)}</span>
+                          </div>
+                          <p className="text-xs text-ink-mute mt-1">
+                            {d.interest_rate}% / mo · since {fmtDate(d.start_date)}
+                            {d.target_date ? ` · target ${fmtDate(d.target_date)}` : ''}
+                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                            {d.category && <span className="badge bg-sky-50 text-sky-700">{d.category}</span>}
+                            {d.instrument_tag && <span className="badge bg-honey-50 text-honey-700">{instrumentTagLabel(d.instrument_tag)}</span>}
+                            {d.priority != null && <span className="badge bg-plum-50 text-plum-700">P{d.priority}</span>}
+                            {d.group_person_name && <span className="badge bg-teal-50 text-teal-700">{d.group_person_name}</span>}
+                          </div>
+                          {d.urgency_status !== 'none' && (
+                            <p className={`text-[11px] mt-2 font-semibold inline-flex items-center gap-1 ${d.urgency_status === 'overdue' ? 'text-danger' : 'text-honey-700'}`}>
+                              <Icon name={d.urgency_status === 'overdue' ? 'alert' : 'clock'} size={12} />
+                              {d.urgency_message}
+                            </p>
                           )}
                         </div>
-                        <p className="text-xs text-ink-mute">
-                          {d.interest_rate}% /mo · since {fmtDate(d.start_date)}
-                          {d.target_date ? ` · target ${fmtDate(d.target_date)}` : ''}
-                        </p>
-                        {d.urgency_status !== 'none' && (
-                          <p className={`text-[11px] mt-1 font-medium ${d.urgency_status === 'overdue' ? 'text-danger' : 'text-honey-700'}`}>
-                            {d.urgency_message}
-                          </p>
-                        )}
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-lg font-semibold tracking-tight">{inrShort(totalOwed)}</p>
+                          <p className="text-[11px] text-danger font-medium">{inrShort(d.current_monthly_interest)}/mo</p>
+                        </div>
                       </div>
-                      <div className="text-right flex-shrink-0">
-                        <p className="text-sm font-medium">{inrShort(totalOwed)}</p>
-                        <p className="text-[11px] text-danger">{inrShort(d.current_monthly_interest)}/mo interest</p>
-                      </div>
-                    </div>
 
-                    <div className="mt-3 pt-3 border-t border-edge flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-mute">
-                      <span>Paid: <span className="text-mint-600 font-medium">{inr(d.total_paid)}</span></span>
-                      <span>Interest paid: <span className="text-sky-600 font-medium">{inr(d.total_interest_paid)}</span></span>
-                      <span>
-                        Unpaid interest: <span className="text-danger font-medium">{inr(unpaidInterest)}</span>
-                        {unpaidInterest > 0 && d.interest_start_month && d.interest_to_month && (
-                          <span className="text-ink-mute">
-                            {' '}({fmtMonthYear(d.interest_start_month)} – {fmtMonthYear(d.interest_to_month)} · {interestMonths} mo)
-                          </span>
-                        )}
-                      </span>
-                      <span>
-                        This month: <span className="text-danger font-medium">{inr(d.current_month_accrued_interest)}</span>
-                        {Number(d.current_month_days || 0) > 0 && (
-                          <span className="text-ink-mute"> ({d.current_month_elapsed_days || 0}/{d.current_month_days} days)</span>
-                        )}
-                      </span>
-                      <span className="ml-auto">Total owed: <span className="text-ink font-medium">{inr(totalOwed)}</span></span>
-                    </div>
+                      <div className="mt-3 pt-3 border-t border-edge grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-[11px]">
+                        <div>
+                          <p className="text-ink-mute">Paid</p>
+                          <p className="font-semibold text-mint-600">{inr(d.total_paid)}</p>
+                        </div>
+                        <div>
+                          <p className="text-ink-mute">Interest paid</p>
+                          <p className="font-semibold text-sky-600">{inr(d.total_interest_paid)}</p>
+                        </div>
+                        <div title={unpaidInterest > 0 && d.interest_start_month && d.interest_to_month ? `${fmtMonthYear(d.interest_start_month)} – ${fmtMonthYear(d.interest_to_month)} · ${interestMonths} mo` : undefined}>
+                          <p className="text-ink-mute">Unpaid interest</p>
+                          <p className={`font-semibold ${unpaidInterest > 0 ? 'text-danger' : ''}`}>{inr(unpaidInterest)}</p>
+                        </div>
+                        <div>
+                          <p className="text-ink-mute">This month{Number(d.current_month_days || 0) > 0 ? ` (${d.current_month_elapsed_days || 0}/${d.current_month_days}d)` : ''}</p>
+                          <p className="font-semibold text-honey-700">{inr(d.current_month_accrued_interest)}</p>
+                        </div>
+                      </div>
                     </Link>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </section>
         )}
       </div>
   );
