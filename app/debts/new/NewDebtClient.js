@@ -23,14 +23,14 @@ function EmiHint({ emiAmount, monthlyAmt, emiMonths }) {
   if (principalPortion <= 0) {
     return (
       <p className="field-hint !text-danger">
-        EMI is less than or equal to monthly interest ({inr(monthlyAmt)}). Loan will not reduce.
+        EMI is less than or equal to monthly interest (<span className="sensitive">{inr(monthlyAmt)}</span>). Loan will not reduce.
       </p>
     );
   }
   return (
     <p className="field-hint">
-      Interest: <span className="text-danger font-medium">{inr(monthlyAmt)}</span>
-      {' · '}Principal: <span className="text-mint-600 font-medium">{inr(principalPortion)}</span>
+      Interest: <span className="text-danger font-medium sensitive">{inr(monthlyAmt)}</span>
+      {' · '}Principal: <span className="text-mint-600 font-medium sensitive">{inr(principalPortion)}</span>
       {emiMonths !== null && (
         <> · Clears in <span className="font-medium">{emiMonths} month{emiMonths !== 1 ? 's' : ''}</span></>
       )}
@@ -196,9 +196,9 @@ export default function NewDebtClient({ user }) {
               <p className="eyebrow">Preview</p>
               <p className="text-lg font-semibold mt-2 truncate">{form.lender_name || 'New debt'}</p>
               <dl className="mt-3 text-sm divide-y divide-edge">
-                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Borrowed</dt><dd className="font-semibold">{inr(principalNum)}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Monthly interest</dt><dd className="font-semibold text-danger">{inr(monthlyAmt)}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Yearly interest</dt><dd className="font-semibold text-danger">{inr(monthlyAmt * 12)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Borrowed</dt><dd className="font-semibold sensitive">{inr(principalNum)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Monthly interest</dt><dd className="font-semibold text-danger sensitive">{inr(monthlyAmt)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Yearly interest</dt><dd className="font-semibold text-danger sensitive">{inr(monthlyAmt * 12)}</dd></div>
                 {emiMonths != null && (
                   <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Clears with EMI in</dt><dd className="font-semibold text-mint-600">{emiMonths} mo</dd></div>
                 )}

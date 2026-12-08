@@ -870,3 +870,22 @@
   .hero-metrics { grid-template-columns: 1fr 1fr 1fr; }
   .hero-metrics div { padding: 10px; }
 }
+
+/* ── Privacy mode ─────────────────────────────────────────────────────
+   Toggled by PrivacyToggle (data-privacy="on" on <html>). Any element
+   marked .sensitive is blurred; the blur scales with font size so large
+   hero figures are as unreadable as small ones. Hovering a single value
+   (on devices with a pointer) peeks at it. */
+html[data-privacy='on'] .sensitive {
+  filter: blur(0.4em);
+  user-select: none;
+  transition: filter 0.18s ease;
+}
+@media (hover: hover) {
+  html[data-privacy='on'] .sensitive:hover { filter: none; }
+}
+@media print {
+  html[data-privacy='on'] .sensitive { filter: none; }
+}
+/* SVG <text> needs an SVG filter; charts define #privacy-blur in their <defs>. */
+html[data-privacy='on'] .sensitive-svg { filter: url(#privacy-blur); }

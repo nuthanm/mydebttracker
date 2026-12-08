@@ -164,6 +164,11 @@ export default function DebtTimeline({ events }) {
           aria-label="Debt overview chart"
           style={{ display: 'block' }}
         >
+          <defs>
+            <filter id="privacy-blur" x="-20%" y="-40%" width="140%" height="180%">
+              <feGaussianBlur stdDeviation="3" />
+            </filter>
+          </defs>
           {/* ── Y-axis gridlines + labels ── */}
           {Array.from({ length: GRID_N }, (_, gridIndex) => {
             const gridValue = ((gridIndex + 1) / GRID_N) * yMax;
@@ -172,7 +177,7 @@ export default function DebtTimeline({ events }) {
               <g key={gridIndex}>
                 <line x1={PAD_L} y1={y} x2={WIDTH - PAD_R} y2={y}
                   style={{ stroke: C_GRID }} strokeWidth="1" />
-                <text x={PAD_L - 5} y={y + 4} textAnchor="end" fontSize="9.5" style={{ fill: C_MUTE }}>
+                <text x={PAD_L - 5} y={y + 4} textAnchor="end" fontSize="9.5" className="sensitive-svg" style={{ fill: C_MUTE }}>
                   {inrShort(gridValue)}
                 </text>
               </g>
@@ -281,18 +286,18 @@ export default function DebtTimeline({ events }) {
               {p.added > 0 && (
                 <p className="flex justify-between gap-2">
                   <span className="text-ink-mute">Added</span>
-                  <span className="font-medium">{inr(p.added)}</span>
+                  <span className="font-medium sensitive">{inr(p.added)}</span>
                 </p>
               )}
               {p.cleared > 0 && (
                 <p className="flex justify-between gap-2">
                   <span className="text-ink-mute">Cleared</span>
-                  <span className="font-medium">{inr(p.cleared)}</span>
+                  <span className="font-medium sensitive">{inr(p.cleared)}</span>
                 </p>
               )}
               <p className="flex justify-between gap-2">
                 <span className="text-ink-mute">Outstanding</span>
-                <span className="font-medium">{inr(p.outstanding)}</span>
+                <span className="font-medium sensitive">{inr(p.outstanding)}</span>
               </p>
               {p.evts?.length > 0 && (
                 <p className="text-ink-mute text-[10px] mt-1 pt-1 border-t border-edge truncate">

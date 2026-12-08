@@ -565,7 +565,7 @@ via My Debt Tracker`;
                   const amount = sumInterestForMonthRange(debt.interest_months || [], rangeFrom, rangeTo);
                   return n > 0 ? (
                     <p className="field-hint">
-                      {n} month{n > 1 ? 's' : ''} total = <span className="text-danger font-semibold">{inr(amount)}</span>
+                      {n} month{n > 1 ? 's' : ''} total = <span className="text-danger font-semibold sensitive">{inr(amount)}</span>
                     </p>
                   ) : null;
                 })()}
@@ -667,14 +667,14 @@ via My Debt Tracker`;
           <div className="grid md:grid-cols-[1.05fr,1.6fr]">
             <div className="p-5 md:p-6 bg-danger/[0.05] border-b md:border-b-0 md:border-r border-edge">
               <p className="eyebrow !text-danger">Payable this month</p>
-              <p className="text-4xl font-semibold tracking-tight text-danger mt-2">{inr(payableThisMonth)}</p>
+              <p className="text-4xl font-semibold tracking-tight text-danger mt-2 sensitive">{inr(payableThisMonth)}</p>
               <p className="text-xs text-ink-soft mt-2 leading-relaxed">
-                {inr(totalOwed)} pending + {inr(monthly)} this month’s interest
+                <span className="sensitive">{inr(totalOwed)}</span> pending + <span className="sensitive">{inr(monthly)}</span> this month’s interest
               </p>
               <div className="mt-5">
                 <div className="flex justify-between text-[11px] mb-1.5">
                   <span className="text-ink-soft font-medium">{repaidPct}% of principal repaid</span>
-                  <span className="text-ink-mute">{inrShort(principalPaid)} / {inrShort(borrowedTotal)}</span>
+                  <span className="text-ink-mute sensitive">{inrShort(principalPaid)} / {inrShort(borrowedTotal)}</span>
                 </div>
                 <div className="h-2 rounded-full bg-paper-tint overflow-hidden">
                   <div className="fill-bar h-full bg-mint-600 rounded-full" style={{ width: `${repaidPct}%` }} />
@@ -683,17 +683,17 @@ via My Debt Tracker`;
             </div>
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-edge">
               {[
-                { label: 'Current principal', value: inr(debt.current_principal), note: `of ${inr(borrowedTotal)} borrowed` },
+                { label: 'Current principal', value: inr(debt.current_principal), note: `of ${inr(borrowedTotal)} borrowed`, secretNote: true },
                 { label: 'Monthly interest', value: inr(monthly), note: `${debt.interest_rate}% per month`, tone: 'text-danger' },
                 { label: 'Unpaid interest', value: inr(unpaidInterest), note: unpaidRangeNote, tone: unpaidInterest > 0 ? 'text-danger' : '' },
-                { label: 'Accrued this month', value: inr(currentMonthAccruedInterest), note: currentMonthDays > 0 ? `${currentMonthElapsedDays}/${currentMonthDays} days · ${inr(dailyInterest)}/day` : 'No accrual yet', tone: 'text-honey-700' },
+                { label: 'Accrued this month', value: inr(currentMonthAccruedInterest), note: currentMonthDays > 0 ? `${currentMonthElapsedDays}/${currentMonthDays} days · ${inr(dailyInterest)}/day` : 'No accrual yet', secretNote: currentMonthDays > 0, tone: 'text-honey-700' },
                 { label: 'Principal paid', value: inr(principalPaid), note: 'since borrowing', tone: 'text-mint-600' },
                 { label: 'Interest paid', value: inr(interestPaid), note: 'since borrowing', tone: 'text-sky-600' },
               ].map((stat) => (
                 <div key={stat.label} className="bg-paper-card p-4 md:p-5 min-w-0">
                   <dt className="stat-label">{stat.label}</dt>
-                  <dd className={`stat-value text-base md:text-lg ${stat.tone || ''}`}>{stat.value}</dd>
-                  <dd className="stat-note truncate">{stat.note}</dd>
+                  <dd className={`stat-value text-base md:text-lg sensitive ${stat.tone || ''}`}>{stat.value}</dd>
+                  <dd className={`stat-note truncate ${stat.secretNote ? 'sensitive' : ''}`}>{stat.note}</dd>
                 </div>
               ))}
             </dl>
@@ -719,16 +719,16 @@ via My Debt Tracker`;
                             {period.from_month !== period.to_month ? ` – ${fmtMonthYear(period.to_month)}` : ''}
                           </p>
                           <p className="text-[11px] text-ink-mute mt-0.5">
-                            {period.months} mo · {inr(period.principal)} @ {period.interest_rate}% / mo
+                            {period.months} mo · <span className="sensitive">{inr(period.principal)}</span> @ {period.interest_rate}% / mo
                           </p>
                         </div>
                         <div className="text-right">
                           <p className="text-[10.5px] text-ink-mute">Pending</p>
-                          <p className={`text-sm font-semibold ${Number(period.unpaid_interest) > 0 ? 'text-danger' : 'text-mint-600'}`}>{inr(period.unpaid_interest)}</p>
+                          <p className={`text-sm font-semibold ${Number(period.unpaid_interest) > 0 ? 'text-danger' : 'text-mint-600'} sensitive`}>{inr(period.unpaid_interest)}</p>
                         </div>
                       </div>
                       {period.paid_interest > 0 && (
-                        <p className="text-[11px] text-mint-600 mt-2 flex items-center gap-1"><Icon name="check" size={12} strokeWidth={2.4} />Interest paid already: {inr(period.paid_interest)}</p>
+                        <p className="text-[11px] text-mint-600 mt-2 flex items-center gap-1"><Icon name="check" size={12} strokeWidth={2.4} />Interest paid already: <span className="sensitive">{inr(period.paid_interest)}</span></p>
                       )}
                     </li>
                   ))}
@@ -751,14 +751,14 @@ via My Debt Tracker`;
                   ].map((s) => (
                     <div key={s.label} className="rounded-xl border border-edge bg-paper-raised p-3">
                       <p className="stat-label">{s.label}</p>
-                      <p className={`text-base font-semibold mt-1 ${s.tone || ''}`}>{s.value}</p>
+                      <p className={`text-base font-semibold mt-1 ${s.tone || ''} ${String(s.value).includes('₹') ? 'sensitive' : ''}`}>{s.value}</p>
                     </div>
                   ))}
                 </div>
                 {emiPrincipalPortion <= 0 && (
                   <div className="callout callout-danger mb-3">
                     <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-                    <p className="text-xs">Your EMI ({inr(emiAmount)}) does not cover the monthly interest ({inr(monthly)}). Increase the EMI to start reducing the principal.</p>
+                    <p className="text-xs">Your EMI (<span className="sensitive">{inr(emiAmount)}</span>) does not cover the monthly interest (<span className="sensitive">{inr(monthly)}</span>). Increase the EMI to start reducing the principal.</p>
                   </div>
                 )}
                 {emiSchedule.length > 0 && (
@@ -784,11 +784,11 @@ via My Debt Tracker`;
                             {emiSchedule.map(row => (
                               <tr key={row.month_number}>
                                 <td className="text-ink-mute">{row.month_number}</td>
-                                <td className="text-right">{inr(row.opening_balance)}</td>
-                                <td className="text-right text-danger">{inr(row.interest)}</td>
-                                <td className="text-right text-mint-600">{inr(row.principal_portion)}</td>
-                                <td className="text-right">{inr(row.emi)}</td>
-                                <td className="text-right font-semibold">{inr(row.closing_balance)}</td>
+                                <td className="text-right"><span className="sensitive">{inr(row.opening_balance)}</span></td>
+                                <td className="text-right text-danger"><span className="sensitive">{inr(row.interest)}</span></td>
+                                <td className="text-right text-mint-600"><span className="sensitive">{inr(row.principal_portion)}</span></td>
+                                <td className="text-right"><span className="sensitive">{inr(row.emi)}</span></td>
+                                <td className="text-right font-semibold"><span className="sensitive">{inr(row.closing_balance)}</span></td>
                               </tr>
                             ))}
                           </tbody>
@@ -825,7 +825,7 @@ via My Debt Tracker`;
                           <p className="text-sm font-medium">{meta.label}</p>
                           <p className="text-[11px] text-ink-mute truncate">{fmtDate(p.payment_date)}{p.notes ? ` · ${p.notes}` : ''}</p>
                         </div>
-                        <span className={`text-sm font-semibold whitespace-nowrap ${p.payment_type === 'topup' ? 'text-plum-600' : ''}`}>
+                        <span className={`text-sm font-semibold whitespace-nowrap sensitive ${p.payment_type === 'topup' ? 'text-plum-600' : ''}`}>
                           {p.payment_type === 'topup' ? '+' : ''}{inr(p.amount)}
                         </span>
                         {!readOnly && (
@@ -863,7 +863,7 @@ via My Debt Tracker`;
                 ].map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3 py-2.5">
                     <dt className="text-ink-mute text-xs">{label}</dt>
-                    <dd className="font-medium text-right truncate">{value}</dd>
+                    <dd className={`font-medium text-right truncate ${String(value).includes('₹') ? 'sensitive' : ''}`}>{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -876,7 +876,7 @@ via My Debt Tracker`;
                   <div key={b.label}>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="flex items-center gap-1.5 text-ink-soft"><span className={`w-2 h-2 rounded-sm ${b.color}`} />{b.label}</span>
-                      <span className="font-semibold">{inrShort(b.val)}</span>
+                      <span className="font-semibold sensitive">{inrShort(b.val)}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-paper-tint overflow-hidden">
                       <div className={`fill-bar h-full rounded-full ${b.color}`} style={{ width: `${b.val > 0 ? Math.max(2, Math.round((b.val / breakdownMax) * 100)) : 0}%` }} />
@@ -892,7 +892,7 @@ via My Debt Tracker`;
                   <h2 className="section-title">{readOnly ? 'Summary' : 'Shareable summary'}</h2>
                   {!readOnly && <span className="section-sub">Copy as text or image</span>}
                 </div>
-                <div className="font-mono text-[11.5px] leading-relaxed bg-paper-tint rounded-xl p-3.5 whitespace-pre-wrap text-ink-soft select-all overflow-x-auto">
+                <div className="font-mono text-[11.5px] leading-relaxed bg-paper-tint rounded-xl p-3.5 whitespace-pre-wrap text-ink-soft select-all overflow-x-auto sensitive">
 {shareSummaryText}
                 </div>
               </div>

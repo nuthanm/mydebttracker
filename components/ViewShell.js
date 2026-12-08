@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Toaster from './Toast';
 import Icon, { BrandMark } from './Icon';
 import ThemeToggle from './ThemeToggle';
+import PrivacyToggle from './PrivacyToggle';
 
 export default function ViewShell({ token, ownerName, children }) {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function ViewShell({ token, ownerName, children }) {
             <p className="text-sm font-semibold truncate">{ownerName ? `${ownerName}'s debts` : 'Private view'}</p>
             <p className="text-[11px] text-ink-mute flex items-center gap-1"><Icon name="shield" size={11} /> Read-only shared view</p>
           </div>
+          <PrivacyToggle compact />
           <ThemeToggle compact />
           <button type="button" onClick={leave} className="btn-ghost btn-sm">
             <Icon name="logout" size={14} />

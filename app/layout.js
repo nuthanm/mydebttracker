@@ -23,7 +23,7 @@ export const viewport = {
 };
 
 // Applies a saved light/dark choice before first paint so there is no flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('mdt-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('mdt-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}if(localStorage.getItem('mdt-privacy')==='on'){document.documentElement.setAttribute('data-privacy','on');}}catch(e){}})();`;
 
 export default function RootLayout({ children }) {
   return (

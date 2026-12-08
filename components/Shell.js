@@ -7,6 +7,7 @@ import Toaster from './Toast';
 import ConfirmDialog from './ConfirmDialog';
 import Icon, { BrandMark } from './Icon';
 import ThemeToggle from './ThemeToggle';
+import PrivacyToggle from './PrivacyToggle';
 
 const NAV_ITEMS = [
   { key: 'home',     label: 'Home',     href: '/home',                     icon: 'home' },
@@ -187,6 +188,7 @@ export default function Shell({ children, user }) {
         </nav>
 
         <div className={`shrink-0 border-t border-edge py-3 space-y-1 ${collapsed ? 'px-3' : 'px-4'}`}>
+          <PrivacyToggle compact={collapsed} className="w-full" />
           <ThemeToggle compact={collapsed} className="w-full" />
           <Link
             href="/account"
@@ -225,6 +227,7 @@ export default function Shell({ children, user }) {
             <span className="text-sm font-semibold tracking-tight">My Debt Tracker</span>
           </Link>
           <div className="flex items-center gap-1">
+            <PrivacyToggle compact />
             <ThemeToggle compact />
             <Link
               href="/account"
