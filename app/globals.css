@@ -874,15 +874,12 @@
 /* ── Privacy mode ─────────────────────────────────────────────────────
    Toggled by PrivacyToggle (data-privacy="on" on <html>). Any element
    marked .sensitive is blurred; the blur scales with font size so large
-   hero figures are as unreadable as small ones. Hovering a single value
-   (on devices with a pointer) peeks at it. */
+   hero figures are as unreadable as small ones. Values stay hidden
+   (no hover peek) until privacy mode is turned off. */
 html[data-privacy='on'] .sensitive {
   filter: blur(0.4em);
   user-select: none;
   transition: filter 0.18s ease;
-}
-@media (hover: hover) {
-  html[data-privacy='on'] .sensitive:hover { filter: none; }
 }
 @media print {
   html[data-privacy='on'] .sensitive { filter: none; }
