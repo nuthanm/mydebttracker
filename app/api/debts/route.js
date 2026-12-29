@@ -120,7 +120,7 @@ export async function GET(req) {
       ORDER BY p.payment_date ASC, p.created_at ASC
     `,
     sql`
-      SELECT rc.debt_id, rc.effective_month, rc.interest_rate, rc.created_at
+      SELECT rc.debt_id, rc.effective_month::text AS effective_month, rc.interest_rate, rc.created_at
       FROM debt_rate_changes rc
       INNER JOIN debts d ON d.id = rc.debt_id
       WHERE d.user_id = ${user.id}

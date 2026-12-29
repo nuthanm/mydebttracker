@@ -45,6 +45,13 @@ function monthsInRange(fromYM, toYM) {
   return (ty - fy) * 12 + (tm - fm) + 1;
 }
 
+/** First day of the current month, or the debt's start date when that is later. */
+function defaultRateDate(currentMonth, startDate) {
+  const monthStart = `${currentMonth}-01`;
+  const start = startDate?.slice(0, 10) || '';
+  return start > monthStart ? start : monthStart;
+}
+
 export default function DebtDetailClient({
   user,
   debtId,
@@ -85,7 +92,7 @@ export default function DebtDetailClient({
     group_person_name: '',
     principal: '',
     interest_rate: '',
-    rate_effective_month: currentMonth,
+    rate_effective_month: `${currentMonth}-01`,
     category: '',
     instrument_tag: '',
     priority: '',
@@ -117,8 +124,8 @@ export default function DebtDetailClient({
         lender_name: dr.debt.lender_name || '',
         group_person_name: dr.debt.group_person_name || '',
         principal: dr.debt.principal || '',
-        interest_rate: dr.debt.interest_rate || '',
-        rate_effective_month: currentMonth,
+        interest_rate: dr.debt.interest_rate ?? '',
+        rate_effective_month: defaultRateDate(currentMonth, dr.debt.start_date),
         category: dr.debt.category || '',
         instrument_tag: dr.debt.instrument_tag || '',
         priority: dr.debt.priority ?? '',
@@ -229,6 +236,10 @@ export default function DebtDetailClient({
     setEError('');
     setESaving(true);
     try {
+      // Leave the rate history alone unless the rate or its date was edited.
+      const rateEdited =
+        Number(eForm.interest_rate) !== Number(debt.interest_rate) ||
+        eForm.rate_effective_month !== defaultRateDate(currentMonth, debt.start_date);
       const res = await fetch(`/api/debts/${debtId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -236,8 +247,10 @@ export default function DebtDetailClient({
           lender_name: eForm.lender_name,
           group_person_name: eForm.group_person_name || null,
           principal: eForm.principal,
-          interest_rate: eForm.interest_rate,
-          rate_effective_month: eForm.rate_effective_month,
+          ...(rateEdited && {
+            interest_rate: eForm.interest_rate,
+            rate_effective_month: eForm.rate_effective_month,
+          }),
           category: eForm.category || null,
           instrument_tag: eForm.instrument_tag || null,
           priority: eForm.priority || null,
@@ -431,7 +444,7 @@ via My Debt Tracker`;
               {debt.priority != null && <span className="badge bg-plum-50 text-plum-700"><Icon name="flag" size={10} strokeWidth={2.2} />P{debt.priority}</span>}
               {debt.group_person_name && <span className="badge bg-teal-50 text-teal-700"><Icon name="users" size={11} />{debt.group_person_name}</span>}
               <span className="text-xs text-ink-mute ml-1">
-                Since {fmtDate(debt.start_date)}{debt.target_date ? ` · Target ${fmtDate(debt.target_date)}` : ''}
+                Since {fmtDate(debt.start_date)}{debt.target_date ? ` · Target ${fmtDate(debt.target_date)}` : ''}{debt.upcoming_rate_change ? ` · ${debt.upcoming_rate_change.interest_rate}% from ${fmtDate(debt.upcoming_rate_change.effective_date)}` : ''}
               </span>
             </div>
             {debt.notes && <p className="text-sm text-ink-soft mt-2 max-w-2xl">{debt.notes}</p>}
@@ -595,7 +608,7 @@ via My Debt Tracker`;
           <form onSubmit={handleEditSubmit} className="card card-pad space-y-4 animate-pop-in">
             <div>
               <h2 className="section-title">Edit debt details</h2>
-              <p className="section-sub mt-0.5">Changes to the rate apply from the month you choose onward.</p>
+              <p className="section-sub mt-0.5">Changes to the rate apply from the date you choose onward.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -613,8 +626,11 @@ via My Debt Tracker`;
               </div>
               <div>
                 <label className="field-label" htmlFor="e-rate-from">New rate effective from</label>
-                <input id="e-rate-from" type="month" value={eForm.rate_effective_month} min={debt?.start_date?.slice(0, 7)} max={currentMonth} onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
-                <p className="field-hint">Older pending interest stays unchanged.</p>
+                <input id="e-rate-from" type="date" value={eForm.rate_effective_month} min={debt?.start_date?.slice(0, 10)} required onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
+                <p className="field-hint">Past or future date. Older pending interest stays unchanged.</p>
+                {debt?.upcoming_rate_change && (
+                  <p className="field-hint">Scheduled: {debt.upcoming_rate_change.interest_rate}% from {fmtDate(debt.upcoming_rate_change.effective_date)}</p>
+                )}
               </div>
               <div>
                 <label className="field-label" htmlFor="e-group">Group person <span className="text-ink-mute font-normal">(optional)</span></label>

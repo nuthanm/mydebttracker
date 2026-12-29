@@ -122,7 +122,7 @@ Sign Up                               Log In
 
 ### Interest tracking
 - Monthly interest accrues **from the month after the start date**
-- **Rate-change history** — if the rate changes over time, old months use the historical rate
+- **Rate-change history** — if the rate changes over time, old months use the historical rate; changes can be dated in the future, and a mid-month change splits that month's interest by day
 - **Principal reduction** — partial principal payments reduce the base for future interest calculations
 - Month-by-month breakdown of unpaid interest shown on each debt
 

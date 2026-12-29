@@ -3,11 +3,11 @@ import { getCurrentUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import {
   calculateDebtInterestSummary,
-  compareEffectiveMonths,
   ensureDebtRateChangesTable,
   ensureInitialRateChange,
-  getCurrentMonth,
-  normalizeEffectiveMonth,
+  getDebtRateOnDate,
+  getFirstInterestMonth,
+  normalizeDate,
 } from '@/lib/debtInterest';
 import {
   enrichDebtWithDashboardMetrics,
@@ -52,7 +52,7 @@ export async function GET(req, { params }) {
       ORDER BY payment_date ASC, created_at ASC
     `,
     sql`
-      SELECT effective_month, interest_rate, created_at
+      SELECT effective_month::text AS effective_month, interest_rate, created_at
       FROM debt_rate_changes
       WHERE debt_id = ${params.id}
       ORDER BY effective_month ASC, created_at ASC
@@ -89,7 +89,7 @@ export async function PATCH(req, { params }) {
     if (!existing.length) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
     const debt = existing[0];
     const currentRate = Number(debt.interest_rate || 0);
-    const nextRate = interest_rate !== undefined ? parseFloat(interest_rate) : currentRate;
+    const requestedRate = interest_rate !== undefined ? parseFloat(interest_rate) : currentRate;
     const nextPriority = priority !== undefined ? normalizeDebtPriority(priority) : (debt.priority == null ? null : Number(debt.priority));
     const nextGroupPersonName = group_person_name !== undefined ? normalizeDebtGroupPersonName(group_person_name) : debt.group_person_name;
     const nextCategory = category !== undefined ? normalizeDebtCategory(category) : debt.category;
@@ -98,7 +98,7 @@ export async function PATCH(req, { params }) {
       ? (emi_amount === null || emi_amount === '' ? null : parseFloat(emi_amount))
       : (debt.emi_amount != null ? Number(debt.emi_amount) : null);
 
-    if (interest_rate !== undefined && (Number.isNaN(nextRate) || nextRate < 0)) {
+    if (interest_rate !== undefined && (Number.isNaN(requestedRate) || requestedRate < 0)) {
       return NextResponse.json({ error: 'interest_rate must be a non-negative number.' }, { status: 400 });
     }
     if (Number.isNaN(nextPriority)) {
@@ -111,24 +111,50 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: 'emi_amount must be a positive number.' }, { status: 400 });
     }
 
-    const rateHasChanged = interest_rate !== undefined && nextRate !== currentRate;
-    const shouldUpdateRateTimeline = interest_rate !== undefined && rate_effective_month !== undefined;
-    let effectiveMonth = null;
+    // `nextRate` is the rate in effect today; a future-dated change is only
+    // stored in the rate history until its date arrives.
+    let nextRate = currentRate;
+    let effectiveDate = null;
+    let rateHasChanged = false;
 
-    if (rateHasChanged || shouldUpdateRateTimeline) {
-      effectiveMonth = normalizeEffectiveMonth(rate_effective_month);
-      if (!effectiveMonth) {
-        return NextResponse.json({ error: 'Provide a valid effective month for the new interest rate.' }, { status: 400 });
+    if (interest_rate !== undefined) {
+      effectiveDate = normalizeDate(rate_effective_month || new Date());
+      if (!effectiveDate) {
+        return NextResponse.json({ error: 'Provide a valid effective date for the new interest rate.' }, { status: 400 });
       }
 
-      const startMonth = normalizeEffectiveMonth(debt.start_date);
-      const currentMonth = normalizeEffectiveMonth(getCurrentMonth());
-      if (startMonth && compareEffectiveMonths(effectiveMonth, startMonth) < 0) {
+      const startDate = normalizeDate(debt.start_date);
+      if (startDate && effectiveDate < startDate) {
         return NextResponse.json(
-          { error: `Effective month cannot be earlier than ${(startMonth || '').slice(0, 7) || 'the loan start month'}.` },
+          { error: `Effective date cannot be earlier than ${startDate}.` },
           { status: 400 }
         );
       }
+
+      // Interest starts the month after the debt starts, so an earlier change
+      // replaces the opening rate.
+      const firstInterestDate = normalizeDate(getFirstInterestMonth(debt.start_date));
+      if (firstInterestDate && effectiveDate < firstInterestDate) effectiveDate = firstInterestDate;
+
+      const history = await sql`
+        SELECT effective_month::text AS effective_month, interest_rate, created_at
+        FROM debt_rate_changes
+        WHERE debt_id = ${params.id}
+      `;
+      const rateChanges = history.length
+        ? history
+        : [{ effective_month: firstInterestDate || effectiveDate, interest_rate: currentRate }];
+
+      rateHasChanged = getDebtRateOnDate({ debt, rateChanges, date: effectiveDate }) !== requestedRate;
+      nextRate = getDebtRateOnDate({
+        debt,
+        rateChanges: rateHasChanged
+          ? [
+              ...rateChanges.filter((change) => change.effective_month !== effectiveDate),
+              { effective_month: effectiveDate, interest_rate: requestedRate },
+            ]
+          : rateChanges,
+      });
     }
 
     let rows;
@@ -201,11 +227,11 @@ export async function PATCH(req, { params }) {
       `;
     }
 
-    if (rateHasChanged || shouldUpdateRateTimeline) {
+    if (rateHasChanged) {
       await ensureInitialRateChange(sql, debt);
       await sql`
         INSERT INTO debt_rate_changes (debt_id, effective_month, interest_rate)
-        VALUES (${params.id}, ${effectiveMonth}, ${nextRate})
+        VALUES (${params.id}, ${effectiveDate}, ${requestedRate})
         ON CONFLICT (debt_id, effective_month)
         DO UPDATE SET interest_rate = EXCLUDED.interest_rate
       `;
