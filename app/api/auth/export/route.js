@@ -4,9 +4,22 @@ import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { logSecurityEvent } from '@/lib/security';
 
+const DATE_COLUMNS = ['start_date', 'target_date', 'payment_date', 'effective_month'];
+
+/** Dates arrive as "YYYY-MM-DD" text; Date objects make them real date cells. */
+function withDateCells(row) {
+  const next = { ...row };
+  for (const column of DATE_COLUMNS) {
+    if (typeof next[column] !== 'string') continue;
+    const [year, month, day] = next[column].split('-').map(Number);
+    next[column] = new Date(year, month - 1, day);
+  }
+  return next;
+}
+
 function sheetFromRows(rows, emptyLabel) {
   if (!rows.length) return XLSX.utils.json_to_sheet([{ info: emptyLabel }]);
-  return XLSX.utils.json_to_sheet(rows);
+  return XLSX.utils.json_to_sheet(rows.map(withDateCells));
 }
 
 export async function GET(req) {

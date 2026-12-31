@@ -65,7 +65,7 @@ function buildPeriods(events) {
     cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1));
   }
 
-  // Compute running cumulative outstanding (debt added → up, cleared → down)
+  // Compute running cumulative outstanding (borrowed → up, repaid or cleared → down)
   let running = 0;
   for (const m of months) {
     running = Math.max(0, running + m.added - m.cleared);
@@ -152,7 +152,7 @@ export default function DebtTimeline({ events }) {
       <div className="flex justify-between items-baseline mb-3">
         <h2 className="section-title">Debt over time</h2>
         <span className="text-[11px] text-ink-mute">
-          {quarterly ? 'Quarterly' : 'Monthly'} · cumulative outstanding
+          {quarterly ? 'Quarterly' : 'Monthly'} · principal owed
         </span>
       </div>
 
@@ -285,18 +285,18 @@ export default function DebtTimeline({ events }) {
               </p>
               {p.added > 0 && (
                 <p className="flex justify-between gap-2">
-                  <span className="text-ink-mute">Added</span>
+                  <span className="text-ink-mute">Borrowed</span>
                   <span className="font-medium sensitive">{inr(p.added)}</span>
                 </p>
               )}
               {p.cleared > 0 && (
                 <p className="flex justify-between gap-2">
-                  <span className="text-ink-mute">Cleared</span>
+                  <span className="text-ink-mute">Principal repaid</span>
                   <span className="font-medium sensitive">{inr(p.cleared)}</span>
                 </p>
               )}
               <p className="flex justify-between gap-2">
-                <span className="text-ink-mute">Outstanding</span>
+                <span className="text-ink-mute">Principal owed</span>
                 <span className="font-medium sensitive">{inr(p.outstanding)}</span>
               </p>
               {p.evts?.length > 0 && (
@@ -313,15 +313,15 @@ export default function DebtTimeline({ events }) {
       <div className="flex items-center gap-5 mt-3 flex-wrap">
         <span className="flex items-center gap-1.5 text-[11px] text-ink-soft">
           <span className="w-3 h-3 rounded-sm bg-danger inline-block flex-shrink-0" />
-          Debt added
+          Borrowed
         </span>
         <span className="flex items-center gap-1.5 text-[11px] text-ink-soft">
           <span className="w-3 h-3 rounded-sm bg-mint-600 inline-block flex-shrink-0" />
-          Debt cleared
+          Principal repaid
         </span>
         <span className="flex items-center gap-1.5 text-[11px] text-ink-soft">
           <span className="inline-block w-5 h-[2.5px] rounded bg-sky-600 align-middle flex-shrink-0" />
-          Outstanding
+          Principal owed
         </span>
       </div>
     </section>

@@ -361,8 +361,9 @@ export default function DebtDetailClient({
   // EMI calculations
   const emiAmount = debt.emi_amount != null ? Number(debt.emi_amount) : null;
   const currentPrincipal = Number(debt.current_principal || 0);
-  const emiInterestPortion = emiAmount != null ? monthly : null;
-  const emiPrincipalPortion = emiAmount != null ? Math.max(0, emiAmount - monthly) : null;
+  // On today's balance, like the schedule; `monthly` can include days before a repayment.
+  const emiInterestPortion = emiAmount != null ? currentPrincipal * (Number(debt.interest_rate) / 100) : null;
+  const emiPrincipalPortion = emiAmount != null ? Math.max(0, emiAmount - emiInterestPortion) : null;
   const emiMonthsToClose = emiAmount != null && emiPrincipalPortion > 0
     ? getMonthsToCloseWithEmi({ principal: currentPrincipal, interestRate: Number(debt.interest_rate), emiAmount })
     : null;
@@ -735,7 +736,7 @@ via My Debt Tracker`;
                             {period.from_month !== period.to_month ? ` – ${fmtMonthYear(period.to_month)}` : ''}
                           </p>
                           <p className="text-[11px] text-ink-mute mt-0.5">
-                            {period.months} mo · <span className="sensitive">{inr(period.principal)}</span> @ {period.interest_rate}% / mo
+                            {period.months} mo · {period.is_average_principal ? 'average ' : ''}<span className="sensitive">{inr(period.principal)}</span> @ {period.interest_rate}% / mo
                           </p>
                         </div>
                         <div className="text-right">

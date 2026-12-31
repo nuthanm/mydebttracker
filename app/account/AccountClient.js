@@ -364,14 +364,17 @@ export default function AccountClient({ user }) {
             )}
           </div>
 
-          <div className="px-4 py-3.5 border-b border-edge flex justify-between items-center">
+          <div className="px-4 py-3.5 border-b border-edge flex flex-wrap gap-3 justify-between items-center">
             <div>
               <p className="text-sm font-medium">Export your data</p>
-              <p className="text-xs text-ink-soft mt-0.5">Download all records as Excel. No data is removed.</p>
+              <p className="text-xs text-ink-soft mt-0.5">Excel has all your records. PDF is a visual report of your debts.</p>
             </div>
-            <button onClick={exportData} disabled={exportLoading} className="btn-ghost btn-sm">
-              {exportLoading ? 'Preparing…' : 'Export (Excel)'}
-            </button>
+            <div className="flex gap-2">
+              <button onClick={exportData} disabled={exportLoading} className="btn-ghost btn-sm">
+                {exportLoading ? 'Preparing…' : 'Export (Excel)'}
+              </button>
+              <a href="/account/report" className="btn-ghost btn-sm">Export (PDF)</a>
+            </div>
           </div>
 
           <a href="/account/security-activity" className="w-full px-4 py-3.5 flex justify-between items-center hover:bg-paper-raised transition-colors">

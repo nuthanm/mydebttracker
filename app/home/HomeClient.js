@@ -400,7 +400,7 @@ export default function HomeClient({ user }) {
             <div className="relative grid lg:grid-cols-[1.1fr,1fr] gap-6 p-5 md:p-7">
               <div className="min-w-0">
                 <p className="eyebrow">Total outstanding</p>
-                <p className="text-4xl md:text-5xl font-semibold tracking-tight mt-2 break-words sensitive">{inr(summary.total_outstanding)}</p>
+                <p className="text-4xl md:text-5xl font-semibold tracking-tight mt-2 break-words sensitive">{inr(summary.total_outstanding_with_interest)}</p>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-danger">
                   <Icon name="trend" size={15} />
                   <span className="sensitive">{inr(summary.total_unpaid_interest)}</span> unpaid interest included

@@ -110,13 +110,12 @@ export async function GET(req) {
     });
   }
 
-  const [principalPayments, rateChanges, paymentRows] = await Promise.all([
+  const [debtPayments, rateChanges, paymentRows] = await Promise.all([
     sql`
       SELECT p.debt_id, p.payment_date, p.payment_type, p.amount, p.created_at
       FROM debt_payments p
       INNER JOIN debts d ON d.id = p.debt_id
       WHERE d.user_id = ${user.id}
-        AND p.payment_type IN ('principal', 'clearance', 'topup')
       ORDER BY p.payment_date ASC, p.created_at ASC
     `,
     sql`
@@ -146,7 +145,7 @@ export async function GET(req) {
     `,
   ]);
 
-  const paymentsByDebt = principalPayments.reduce((map, payment) => {
+  const paymentsByDebt = debtPayments.reduce((map, payment) => {
     if (!map[payment.debt_id]) map[payment.debt_id] = [];
     map[payment.debt_id].push(payment);
     return map;
