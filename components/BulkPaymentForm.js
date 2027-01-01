@@ -13,7 +13,7 @@ const TYPE_OPTIONS = [
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const isBlank = (row) => !row.payment_date && !row.amount && !row.notes.trim();
 
-export default function BulkPaymentForm({ debtId, currentPrincipal, onSaved, onCancel }) {
+export default function BulkPaymentForm({ debtId, currentPrincipal, noInterest, onSaved, onCancel }) {
   const nextId = useRef(1);
   const makeRow = (row) => ({ payment_date: '', payment_type: 'principal', amount: '', notes: '', ...row, id: nextId.current++ });
 
@@ -96,10 +96,10 @@ export default function BulkPaymentForm({ debtId, currentPrincipal, onSaved, onC
       </div>
 
       {missingDates > 0 && (
-        <div className="callout callout-warn">
+        <div className="rounded-xl border border-edge bg-paper-raised p-3 flex gap-2.5 text-ink-soft">
           <Icon name="calendar" size={16} className="mt-0.5 shrink-0" />
           <div>
-            <p className="text-xs">{missingDates} row{missingDates === 1 ? ' needs' : 's need'} a date. Enter each one, or copy the date from the row above into every blank.</p>
+            <p className="text-xs">{missingDates} row{missingDates === 1 ? ' has' : 's have'} no date. You can save {missingDates === 1 ? 'it' : 'them'} without one{noInterest ? '.' : '; for interest, an undated entry counts from today.'}</p>
             <button type="button" onClick={handleFillDates} className="link-action mt-1">Fill blank dates from above</button>
           </div>
         </div>
@@ -110,12 +110,12 @@ export default function BulkPaymentForm({ debtId, currentPrincipal, onSaved, onC
           const required = !isBlank(row);
           return (
             <li key={row.id} className="grid grid-cols-2 lg:grid-cols-[9.5rem,11rem,8rem,1fr,7.5rem,2rem] gap-2 items-center rounded-xl border border-edge bg-paper-raised p-2.5">
-              <input type="date" aria-label={`Row ${index + 1} date`} value={row.payment_date} required={required}
+              <input type="date" aria-label={`Row ${index + 1} date (optional)`} value={row.payment_date}
                 onChange={(e) => setRow(row.id, 'payment_date', e.target.value)}
-                className={`field-input ${required && !row.payment_date ? '!border-honey-600' : ''}`} />
+                className="field-input" />
               <select aria-label={`Row ${index + 1} type`} value={row.payment_type}
                 onChange={(e) => setRow(row.id, 'payment_type', e.target.value)} className="field-input">
-                {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                {TYPE_OPTIONS.filter((type) => !(noInterest && type.value === 'interest')).map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
               </select>
               <input type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Amount" aria-label={`Row ${index + 1} amount`}
                 value={row.amount} required={required} onChange={(e) => setRow(row.id, 'amount', e.target.value)} className="field-input" />

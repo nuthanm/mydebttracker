@@ -23,7 +23,7 @@ export async function DELETE(req, { params }) {
       FROM debt_payments
       WHERE debt_id = ${params.id}
         AND payment_type IN ('principal', 'clearance', 'topup')
-      ORDER BY payment_date ASC, created_at ASC
+      ORDER BY COALESCE(payment_date, created_at::date) ASC, created_at ASC
     `;
 
     const remainingTopup = remainingTransactions

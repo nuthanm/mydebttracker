@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BrandMark } from '@/components/Icon';
 import { simulatePayoff } from '@/lib/debtReport';
-import { fmtDate, inr, inrShort } from '@/lib/format';
+import { fmtDate, inr, inrInterest, inrShort } from '@/lib/format';
 import {
   Bars, Card, C_INTEREST, C_PRINCIPAL, fmtRate, Key, LineChart, MonthColumns, monthName, percent, Split, tableMoney, Tile,
 } from './ReportParts';
@@ -524,8 +524,8 @@ function DebtTable({ rows, report: r, withTotal, money }) {
           {rows.map((d) => (
             <tr key={d.id}>
               <td><b>{d.name}</b><i>{[d.category, d.person].filter(Boolean).join(' · ') || 'No category'}</i></td>
-              <td>{money(d.borrowed)}</td><td>{money(d.repaid)}</td><td>{money(d.interestPaid)}</td><td>{money(d.principal)}</td>
-              <td>{money(d.unpaidInterest)}</td><td><b>{money(d.outstanding)}</b></td><td>{fmtRate(d.rate)}</td>
+              <td>{money(d.borrowed)}</td><td>{money(d.repaid)}</td><td>{inrInterest(d, d.interestPaid, money)}</td><td>{money(d.principal)}</td>
+              <td>{inrInterest(d, d.unpaidInterest, money)}</td><td><b>{money(d.outstanding)}</b></td><td>{d.no_interest ? 'NA' : fmtRate(d.rate)}</td>
               <td>{money(d.monthly)}<i>{monthlyNote(d)}</i></td><td>{clears(d)}<i>{clearsNote(d)}</i></td>
             </tr>
           ))}

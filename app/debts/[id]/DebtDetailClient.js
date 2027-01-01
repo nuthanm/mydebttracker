@@ -10,7 +10,7 @@ import { toast } from '@/components/Toast';
 import { appConfirm } from '@/components/ConfirmDialog';
 import { exportDebtWorkbook } from '@/lib/export';
 import { buildSnapshotFilename, copyOrDownloadElementImage, shareOrDownloadElementImage, TILE_SNAPSHOT_BG } from '@/lib/clipboardImage';
-import { inr, inrShort, inrRaw, fmtDate, fmtMonthYear, statusColor, statusLabel } from '@/lib/format';
+import { inr, inrShort, inrRaw, inrInterest, rateLabel, fmtDate, fmtMonthYear, statusColor, statusLabel } from '@/lib/format';
 import { getAccruedMonthsCount, sumInterestForMonthRange, calculateEmiSchedule, getMonthsToCloseWithEmi } from '@/lib/debtInterest';
 
 const PAYMENT_TYPES = [
@@ -95,6 +95,7 @@ export default function DebtDetailClient({
     principal: '',
     start_date: '',
     interest_rate: '',
+    no_interest: false,
     rate_effective_month: `${currentMonth}-01`,
     category: '',
     instrument_tag: '',
@@ -123,12 +124,14 @@ export default function DebtDetailClient({
     ]);
     if (dr.debt) {
       setDebt(dr.debt);
+      if (dr.debt.no_interest) setPForm(f => (f.payment_type === 'interest' ? { ...f, payment_type: 'principal' } : f));
       setEForm({
         lender_name: dr.debt.lender_name || '',
         group_person_name: dr.debt.group_person_name || '',
         principal: dr.debt.principal || '',
         start_date: dr.debt.start_date?.slice(0, 10) || '',
-        interest_rate: dr.debt.interest_rate ?? '',
+        interest_rate: dr.debt.no_interest ? '' : dr.debt.interest_rate ?? '',
+        no_interest: Boolean(dr.debt.no_interest),
         rate_effective_month: defaultRateDate(currentMonth, dr.debt.start_date),
         category: dr.debt.category || '',
         instrument_tag: dr.debt.instrument_tag || '',
@@ -192,7 +195,7 @@ export default function DebtDetailClient({
       setMultiMonth(false);
       setRangeFrom('');
       setRangeTo('');
-      setPForm({ payment_date: new Date().toISOString().slice(0, 10), payment_type: 'interest', amount: '', notes: '' });
+      setPForm({ payment_date: new Date().toISOString().slice(0, 10), payment_type: debt.no_interest ? 'principal' : 'interest', amount: '', notes: '' });
       loadData();
     } catch (err) {
       setPError(err.message);
@@ -238,12 +241,17 @@ export default function DebtDetailClient({
     e.preventDefault();
     if (readOnly) return;
     setEError('');
+    const removesInterest = eForm.no_interest && !debt.no_interest;
+    if (removesInterest && Number(debt.accrued_interest) > 0
+      && !await appConfirm('Mark this debt as having no interest? Its rate history is cleared and all interest charged so far is dropped. Recorded payments stay.')) return;
     setESaving(true);
     try {
       // Leave the rate history alone unless the rate or its date was edited.
-      const rateEdited =
+      const rateEdited = !eForm.no_interest && (
+        debt.no_interest ||
         Number(eForm.interest_rate) !== Number(debt.interest_rate) ||
-        eForm.rate_effective_month !== defaultRateDate(currentMonth, debt.start_date);
+        eForm.rate_effective_month !== defaultRateDate(currentMonth, debt.start_date)
+      );
       const res = await fetch(`/api/debts/${debtId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -252,6 +260,7 @@ export default function DebtDetailClient({
           group_person_name: eForm.group_person_name || null,
           principal: eForm.principal,
           start_date: eForm.start_date,
+          ...(removesInterest && { no_interest: true }),
           ...(rateEdited && {
             interest_rate: eForm.interest_rate,
             rate_effective_month: eForm.rate_effective_month,
@@ -376,13 +385,13 @@ export default function DebtDetailClient({
     ? calculateEmiSchedule({ principal: currentPrincipal, interestRate: Number(debt.interest_rate), emiAmount, maxMonths: 120 })
     : [];
   const detailTooltip = [
-    `Monthly interest: ${inr(monthly)}`,
-    `Daily interest: ${inr(dailyInterest)}`,
-    `Interest accrued this month: ${inr(currentMonthAccruedInterest)} (${currentMonthElapsedDays}/${currentMonthDays} days)`,
-    `Interest paid: ${inr(interestPaid)}`,
+    `Monthly interest: ${inrInterest(debt, monthly)}`,
+    `Daily interest: ${inrInterest(debt, dailyInterest)}`,
+    `Interest accrued this month: ${inrInterest(debt, currentMonthAccruedInterest)}${debt.no_interest ? '' : ` (${currentMonthElapsedDays}/${currentMonthDays} days)`}`,
+    `Interest paid: ${inrInterest(debt, interestPaid)}`,
     `Principal paid: ${inr(principalPaid)}`,
     `Borrowed later: ${inr(totalTopupAmount)}`,
-    `Unpaid interest: ${inr(unpaidInterest)}`,
+    `Unpaid interest: ${inrInterest(debt, unpaidInterest)}`,
     `Total owed (excluding current month interest): ${inr(totalOwed)}`,
     `Payable with current month interest: ${inr(payableThisMonth)}`,
   ].join('\n');
@@ -394,11 +403,11 @@ export default function DebtDetailClient({
 💰 Borrowed    : ${inr(debt.principal)}
 ➕ Borrowed later: ${inr(totalTopupAmount)}
 📉 Current bal : ${inr(debt.current_principal)}
-📈 Interest    : ${debt.interest_rate}% /month (${inr(monthly)}/mo)${emiAmount != null ? '\n📐 EMI         : ' + inr(emiAmount) + (emiMonthsToClose != null ? ' · clears in ' + emiMonthsToClose + ' month' + (emiMonthsToClose !== 1 ? 's' : '') : '') : ''}
+📈 Interest    : ${debt.no_interest ? 'NA' : `${debt.interest_rate}% /month (${inr(monthly)}/mo)`}${emiAmount != null ? '\n📐 EMI         : ' + inr(emiAmount) + (emiMonthsToClose != null ? ' · clears in ' + emiMonthsToClose + ' month' + (emiMonthsToClose !== 1 ? 's' : '') : '') : ''}
 ✅ Paid total  : ${inr(totalPaid)}
 🏦 Principal pd: ${inr(principalPaid)}
-💠 Interest pd : ${inr(interestPaid)}
-⚠️  Unpaid int  : ${inr(unpaidInterest)}${debt.interest_start_month && debt.interest_to_month ? ` (${fmtMonthYear(debt.interest_start_month)} – ${fmtMonthYear(debt.interest_to_month)}, ${months} mo)` : ''}
+💠 Interest pd : ${inrInterest(debt, interestPaid)}
+⚠️  Unpaid int  : ${inrInterest(debt, unpaidInterest)}${!debt.no_interest && debt.interest_start_month && debt.interest_to_month ? ` (${fmtMonthYear(debt.interest_start_month)} – ${fmtMonthYear(debt.interest_to_month)}, ${months} mo)` : ''}
 🏦 Total owed  : ${inr(totalOwed)}
 📊 Status      : ${statusLabel(debt.status)}
 ━━━━━━━━━━━━━━━━━━━━━━━
@@ -408,13 +417,13 @@ via My Debt Tracker`;
   const repaidPct = borrowedTotal > 0 ? Math.min(100, Math.round((principalPaid / borrowedTotal) * 100)) : 0;
   const breakdown = [
     { label: 'Current principal', val: Number(debt.current_principal), color: 'bg-danger' },
-    { label: 'Unpaid interest', val: unpaidInterest, color: 'bg-honey-600' },
+    { label: 'Unpaid interest', val: unpaidInterest, interest: true, color: 'bg-honey-600' },
     { label: 'Principal paid', val: principalPaid, color: 'bg-mint-600' },
-    { label: 'Interest paid', val: interestPaid, color: 'bg-sky-600' },
+    { label: 'Interest paid', val: interestPaid, interest: true, color: 'bg-sky-600' },
     { label: 'Borrowed later', val: totalTopupAmount, color: 'bg-plum-600' },
   ];
   const breakdownMax = Math.max(1, ...breakdown.map((b) => b.val));
-  const unpaidRangeNote = debt.interest_start_month && debt.interest_to_month
+  const unpaidRangeNote = debt.no_interest ? 'No interest on this debt' : debt.interest_start_month && debt.interest_to_month
     ? `${fmtMonthYear(debt.interest_start_month)} – ${fmtMonthYear(debt.interest_to_month)} · ${months} mo`
     : debt.interest_start_month
       ? `Starts ${fmtMonthYear(debt.interest_start_month)}`
@@ -527,7 +536,7 @@ via My Debt Tracker`;
             <div>
               <span className="field-label">Entry type<span className="text-danger ml-0.5">*</span></span>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {PAYMENT_TYPES.map(t => (
+                {PAYMENT_TYPES.filter(t => !(debt.no_interest && t.value === 'interest')).map(t => (
                   <button key={t.value} type="button"
                     aria-pressed={pForm.payment_type === t.value}
                     onClick={() => { setP('payment_type', t.value); setMultiMonth(false); }}
@@ -572,8 +581,9 @@ via My Debt Tracker`;
                 </>
               ) : (
                 <div>
-                  <label className="field-label" htmlFor="p-date">Date<span className="text-danger ml-0.5">*</span></label>
-                  <input id="p-date" type="date" value={pForm.payment_date} onChange={e => setP('payment_date', e.target.value)} required className="field-input" />
+                  <label className="field-label" htmlFor="p-date">Date <span className="text-ink-mute font-normal">(optional)</span></label>
+                  <input id="p-date" type="date" value={pForm.payment_date} onChange={e => setP('payment_date', e.target.value)} className="field-input" />
+                  {!pForm.payment_date && <p className="field-hint">Saved without a date. If the debt charges interest, it counts from today.</p>}
                 </div>
               )}
 
@@ -618,6 +628,7 @@ via My Debt Tracker`;
           <BulkPaymentForm
             debtId={debtId}
             currentPrincipal={debt.current_principal}
+            noInterest={debt.no_interest}
             onSaved={() => { setShowBulk(false); loadData(); }}
             onCancel={() => setShowBulk(false)}
           />
@@ -646,17 +657,21 @@ via My Debt Tracker`;
                 <p className="field-hint">When you borrowed. Interest is recalculated from the month after this.</p>
               </div>
               <div>
-                <label className="field-label" htmlFor="e-rate">Monthly interest rate (%)<span className="text-danger ml-0.5">*</span></label>
-                <input id="e-rate" type="number" inputMode="decimal" min="0" step="0.01" value={eForm.interest_rate} onChange={e => setE('interest_rate', e.target.value)} required className="field-input" />
+                <label className="field-label" htmlFor="e-rate">Monthly interest rate (%){!eForm.no_interest && <span className="text-danger ml-0.5">*</span>}</label>
+                <input id="e-rate" type={eForm.no_interest ? 'text' : 'number'} inputMode="decimal" min="0" step="0.01" value={eForm.no_interest ? 'NA' : eForm.interest_rate} onChange={e => setE('interest_rate', e.target.value)} disabled={eForm.no_interest} required className="field-input disabled:opacity-60" />
+                <label className="inline-flex items-center gap-2 mt-2 text-xs text-ink-soft cursor-pointer select-none">
+                  <input type="checkbox" checked={eForm.no_interest} onChange={e => setE('no_interest', e.target.checked)} />
+                  No interest on this debt
+                </label>
               </div>
-              <div>
+              {!eForm.no_interest && <div>
                 <label className="field-label" htmlFor="e-rate-from">New rate effective from</label>
                 <input id="e-rate-from" type="date" value={eForm.rate_effective_month} required onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
                 <p className="field-hint">Any past or future date. A date before the debt started applies from the start.</p>
                 {debt?.upcoming_rate_change && (
                   <p className="field-hint">Scheduled: {debt.upcoming_rate_change.interest_rate}% from {fmtDate(debt.upcoming_rate_change.effective_date)}</p>
                 )}
-              </div>
+              </div>}
               <div>
                 <label className="field-label" htmlFor="e-group">Group person <span className="text-ink-mute font-normal">(optional)</span></label>
                 <input id="e-group" type="text" value={eForm.group_person_name} onChange={e => setE('group_person_name', e.target.value)} className="field-input" />
@@ -710,7 +725,7 @@ via My Debt Tracker`;
               <p className="eyebrow !text-danger">Payable this month</p>
               <p className="text-4xl font-semibold tracking-tight text-danger mt-2 sensitive">{inr(payableThisMonth)}</p>
               <p className="text-xs text-ink-soft mt-2 leading-relaxed">
-                <span className="sensitive">{inr(totalOwed)}</span> pending + <span className="sensitive">{inr(monthly)}</span> this month’s interest
+                <span className="sensitive">{inr(totalOwed)}</span> pending{debt.no_interest ? ' · no interest on this debt' : <> + <span className="sensitive">{inr(monthly)}</span> this month’s interest</>}
               </p>
               <div className="mt-5">
                 <div className="flex justify-between text-[11px] mb-1.5">
@@ -725,11 +740,11 @@ via My Debt Tracker`;
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-edge">
               {[
                 { label: 'Current principal', value: inr(debt.current_principal), note: `of ${inr(borrowedTotal)} borrowed`, secretNote: true },
-                { label: 'Monthly interest', value: inr(monthly), note: `${debt.interest_rate}% per month`, tone: 'text-danger' },
-                { label: 'Unpaid interest', value: inr(unpaidInterest), note: unpaidRangeNote, tone: unpaidInterest > 0 ? 'text-danger' : '' },
-                { label: 'Accrued this month', value: inr(currentMonthAccruedInterest), note: currentMonthDays > 0 ? `${currentMonthElapsedDays}/${currentMonthDays} days · ${inr(dailyInterest)}/day` : 'No accrual yet', secretNote: currentMonthDays > 0, tone: 'text-honey-700' },
+                { label: 'Monthly interest', value: inrInterest(debt, monthly), note: rateLabel(debt, ' per month'), tone: debt.no_interest ? '' : 'text-danger' },
+                { label: 'Unpaid interest', value: inrInterest(debt, unpaidInterest), note: unpaidRangeNote, tone: unpaidInterest > 0 ? 'text-danger' : '' },
+                { label: 'Accrued this month', value: inrInterest(debt, currentMonthAccruedInterest), note: debt.no_interest ? 'No interest on this debt' : currentMonthDays > 0 ? `${currentMonthElapsedDays}/${currentMonthDays} days · ${inr(dailyInterest)}/day` : 'No accrual yet', secretNote: !debt.no_interest && currentMonthDays > 0, tone: debt.no_interest ? '' : 'text-honey-700' },
                 { label: 'Principal paid', value: inr(principalPaid), note: 'since borrowing', tone: 'text-mint-600' },
-                { label: 'Interest paid', value: inr(interestPaid), note: 'since borrowing', tone: 'text-sky-600' },
+                { label: 'Interest paid', value: inrInterest(debt, interestPaid), note: 'since borrowing', tone: debt.no_interest ? '' : 'text-sky-600' },
               ].map((stat) => (
                 <div key={stat.label} className="bg-paper-card p-4 md:p-5 min-w-0">
                   <dt className="stat-label">{stat.label}</dt>
@@ -744,7 +759,7 @@ via My Debt Tracker`;
         <div className="grid lg:grid-cols-[1.6fr,1fr] gap-5 items-start">
           {/* ── Main column ── */}
           <div className="space-y-5 min-w-0">
-            {debt.interest_periods?.length > 0 && (
+            {!debt.no_interest && debt.interest_periods?.length > 0 && (
               <section className="card card-pad">
                 <div className="section-head">
                   <h2 className="section-title">Interest timeline</h2>
@@ -786,7 +801,7 @@ via My Debt Tracker`;
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-4">
                   {[
                     { label: 'Monthly EMI', value: inr(emiAmount) },
-                    { label: 'Interest portion', value: inr(emiInterestPortion), tone: 'text-danger' },
+                    { label: 'Interest portion', value: inrInterest(debt, emiInterestPortion), tone: debt.no_interest ? '' : 'text-danger' },
                     { label: 'Principal portion', value: emiPrincipalPortion > 0 ? inr(emiPrincipalPortion) : '—', tone: emiPrincipalPortion > 0 ? 'text-mint-600' : 'text-danger' },
                     { label: 'Months to close', value: emiMonthsToClose != null ? `${emiMonthsToClose} mo` : 'Never', tone: emiMonthsToClose != null ? '' : 'text-danger' },
                   ].map((s) => (
@@ -826,7 +841,7 @@ via My Debt Tracker`;
                               <tr key={row.month_number}>
                                 <td className="text-ink-mute">{row.month_number}</td>
                                 <td className="text-right"><span className="sensitive">{inr(row.opening_balance)}</span></td>
-                                <td className="text-right text-danger"><span className="sensitive">{inr(row.interest)}</span></td>
+                                <td className="text-right text-danger"><span className="sensitive">{inrInterest(debt, row.interest)}</span></td>
                                 <td className="text-right text-mint-600"><span className="sensitive">{inr(row.principal_portion)}</span></td>
                                 <td className="text-right"><span className="sensitive">{inr(row.emi)}</span></td>
                                 <td className="text-right font-semibold"><span className="sensitive">{inr(row.closing_balance)}</span></td>
@@ -864,7 +879,7 @@ via My Debt Tracker`;
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium">{meta.label}</p>
-                          <p className="text-[11px] text-ink-mute truncate">{fmtDate(p.payment_date)}{p.notes ? ` · ${p.notes}` : ''}</p>
+                          <p className="text-[11px] text-ink-mute truncate">{p.payment_date ? fmtDate(p.payment_date) : 'No date'}{p.notes ? ` · ${p.notes}` : ''}</p>
                         </div>
                         <span className={`text-sm font-semibold whitespace-nowrap sensitive ${p.payment_type === 'topup' ? 'text-plum-600' : ''}`}>
                           {p.payment_type === 'topup' ? '+' : ''}{inr(p.amount)}
@@ -874,7 +889,7 @@ via My Debt Tracker`;
                             onClick={() => handleDeletePayment(p.id)}
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-ink-mute hover:text-danger hover:bg-danger/10 transition md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
                             title="Delete record"
-                            aria-label={`Delete ${meta.label} entry from ${fmtDate(p.payment_date)}`}
+                            aria-label={`Delete ${meta.label} entry ${p.payment_date ? `from ${fmtDate(p.payment_date)}` : 'without a date'}`}
                           >
                             <Icon name="trash" size={14} />
                           </button>
@@ -917,7 +932,7 @@ via My Debt Tracker`;
                   <div key={b.label}>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="flex items-center gap-1.5 text-ink-soft"><span className={`w-2 h-2 rounded-sm ${b.color}`} />{b.label}</span>
-                      <span className="font-semibold sensitive">{inrShort(b.val)}</span>
+                      <span className="font-semibold sensitive">{b.interest ? inrInterest(debt, b.val, inrShort) : inrShort(b.val)}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-paper-tint overflow-hidden">
                       <div className={`fill-bar h-full rounded-full ${b.color}`} style={{ width: `${b.val > 0 ? Math.max(2, Math.round((b.val / breakdownMax) * 100)) : 0}%` }} />

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Shell from '@/components/Shell';
 import Icon from '@/components/Icon';
 import { toast } from '@/components/Toast';
-import { inr, inrShort, fmtDate, fmtMonthYear, statusColor, statusLabel } from '@/lib/format';
+import { inr, inrShort, inrInterest, rateLabel, fmtDate, fmtMonthYear, statusColor, statusLabel } from '@/lib/format';
 import { getAccruedMonthsCount } from '@/lib/debtInterest';
 import { buildSnapshotFilename, copyOrDownloadElementImage, TILE_SNAPSHOT_BG } from '@/lib/clipboardImage';
 
@@ -416,7 +416,7 @@ export default function DebtsClient({
                     <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0"><Icon name="users" size={17} /></span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold truncate">{group.group_person_name}</p>
-                      <p className="text-xs text-ink-mute">{group.debts.length} debt{group.debts.length !== 1 ? 's' : ''} · <span className="sensitive">{inr(group.total_monthly_interest)}/mo</span> interest</p>
+                      <p className="text-xs text-ink-mute">{group.debts.length} debt{group.debts.length !== 1 ? 's' : ''} · <span className="sensitive">{group.debts.every((debt) => debt.no_interest) ? 'NA' : `${inr(group.total_monthly_interest)}/mo`}</span> interest</p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -428,8 +428,8 @@ export default function DebtsClient({
                 <div className="px-4 py-2.5 text-[11px] text-ink-mute flex flex-wrap gap-x-5 gap-y-1 border-b border-edge">
                   <span>Borrowed <span className="text-ink font-semibold sensitive">{inr(group.total_principal)}</span></span>
                   <span>Principal <span className="text-ink font-semibold sensitive">{inr(group.total_current_principal)}</span></span>
-                  <span>Interest paid <span className="text-sky-600 font-semibold sensitive">{inr(group.total_interest_paid)}</span></span>
-                  <span>Unpaid interest <span className="text-danger font-semibold sensitive">{inr(group.total_unpaid_interest)}</span></span>
+                  <span>Interest paid <span className="text-sky-600 font-semibold sensitive">{inrInterest({ no_interest: group.debts.every((debt) => debt.no_interest) }, group.total_interest_paid)}</span></span>
+                  <span>Unpaid interest <span className="text-danger font-semibold sensitive">{inrInterest({ no_interest: group.debts.every((debt) => debt.no_interest) }, group.total_unpaid_interest)}</span></span>
                 </div>
 
                 <ul className="divide-y divide-edge">
@@ -449,13 +449,13 @@ export default function DebtsClient({
                           <div className="min-w-0">
                             <p className="text-sm font-medium truncate">{debt.lender_name}</p>
                             <p className="text-[11px] text-ink-mute mt-0.5 truncate">
-                              {debt.interest_rate}% / mo · <span className="sensitive">{inr(debt.principal)}</span> · from {fmtMonthYear(debt.start_date)}
-                              {debt.interest_start_month && debt.interest_to_month ? ` · ${interestMonths} mo accrued` : ''}
+                              {rateLabel(debt)} · <span className="sensitive">{inr(debt.principal)}</span> · from {fmtMonthYear(debt.start_date)}
+                              {!debt.no_interest && debt.interest_start_month && debt.interest_to_month ? ` · ${interestMonths} mo accrued` : ''}
                             </p>
                           </div>
                           <div className="text-right flex-shrink-0">
                             <p className="text-sm font-semibold sensitive">{inr(debt.outstanding_total)}</p>
-                            <p className="text-[10.5px] text-sky-600"><span className="sensitive">{inrShort(debt.total_interest_paid)}</span> int. paid</p>
+                            <p className="text-[10.5px] text-sky-600"><span className="sensitive">{inrInterest(debt, debt.total_interest_paid, inrShort)}</span> int. paid</p>
                           </div>
                         </Link>
                       </li>
@@ -496,7 +496,7 @@ export default function DebtsClient({
                             <span className={`badge ${statusColor(d.status)}`}>{statusLabel(d.status)}</span>
                           </div>
                           <p className="text-xs text-ink-mute mt-1">
-                            {d.interest_rate}% / mo · since {fmtDate(d.start_date)}
+                            {rateLabel(d)} · since {fmtDate(d.start_date)}
                             {d.target_date ? ` · target ${fmtDate(d.target_date)}` : ''}
                           </p>
                           <div className="flex items-center gap-1.5 flex-wrap mt-2">
@@ -514,7 +514,7 @@ export default function DebtsClient({
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="text-lg font-semibold tracking-tight sensitive">{inrShort(totalOwed)}</p>
-                          <p className="text-[11px] text-danger font-medium sensitive">{inrShort(d.current_monthly_interest)}/mo</p>
+                          <p className={`text-[11px] font-medium sensitive ${d.no_interest ? 'text-ink-mute' : 'text-danger'}`}>{d.no_interest ? 'Interest NA' : `${inrShort(d.current_monthly_interest)}/mo`}</p>
                         </div>
                       </div>
 
@@ -525,15 +525,15 @@ export default function DebtsClient({
                         </div>
                         <div>
                           <p className="text-ink-mute">Interest paid</p>
-                          <p className="font-semibold text-sky-600 sensitive">{inr(d.total_interest_paid)}</p>
+                          <p className="font-semibold text-sky-600 sensitive">{inrInterest(d, d.total_interest_paid)}</p>
                         </div>
                         <div title={unpaidInterest > 0 && d.interest_start_month && d.interest_to_month ? `${fmtMonthYear(d.interest_start_month)} – ${fmtMonthYear(d.interest_to_month)} · ${interestMonths} mo` : undefined}>
                           <p className="text-ink-mute">Unpaid interest</p>
-                          <p className={`font-semibold sensitive ${unpaidInterest > 0 ? 'text-danger' : ''}`}>{inr(unpaidInterest)}</p>
+                          <p className={`font-semibold sensitive ${unpaidInterest > 0 ? 'text-danger' : ''}`}>{inrInterest(d, unpaidInterest)}</p>
                         </div>
                         <div>
                           <p className="text-ink-mute">This month{Number(d.current_month_days || 0) > 0 ? ` (${d.current_month_elapsed_days || 0}/${d.current_month_days}d)` : ''}</p>
-                          <p className="font-semibold text-honey-700 sensitive">{inr(d.current_month_accrued_interest)}</p>
+                          <p className="font-semibold text-honey-700 sensitive">{inrInterest(d, d.current_month_accrued_interest)}</p>
                         </div>
                       </div>
                     </Link>

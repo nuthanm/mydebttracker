@@ -7,7 +7,7 @@ import Icon from '@/components/Icon';
 import { toast } from '@/components/Toast';
 import DebtTimeline from '@/components/DebtTimeline';
 import { exportDashboardWorkbook, exportOutflowWorkbook } from '@/lib/export';
-import { inr, inrShort, fmtDate } from '@/lib/format';
+import { inr, inrShort, inrInterest, rateLabel, fmtDate } from '@/lib/format';
 import { buildSnapshotFilename, copyOrDownloadElementImage, TILE_SNAPSHOT_BG } from '@/lib/clipboardImage';
 
 function instrumentTagLabel(value) {
@@ -103,9 +103,9 @@ function groupDebtsByInterestRate(debts) {
   const groups = new Map();
   for (const debt of debts) {
     const rate = Number(debt.interest_rate || 0);
-    const key = rate.toFixed(3);
+    const key = debt.no_interest ? 'none' : rate.toFixed(3);
     if (!groups.has(key)) {
-      groups.set(key, { rate, debts: [], totalMonthlyInterest: 0 });
+      groups.set(key, { key, rate, noInterest: Boolean(debt.no_interest), debts: [], totalMonthlyInterest: 0 });
     }
     const group = groups.get(key);
     group.debts.push(debt);
@@ -116,14 +116,14 @@ function groupDebtsByInterestRate(debts) {
 
 function buildDebtTooltipRows(debt) {
   const rows = [
-    { label: 'Interest rate', value: `${debt.interest_rate}% /mo` },
+    { label: 'Interest rate', value: debt.no_interest ? 'NA' : `${debt.interest_rate}% /mo` },
     { label: 'Borrowed', value: inr(debt.principal) },
     { label: 'Current principal', value: inr(debt.current_principal) },
-    { label: 'Interest paid', value: inr(debt.total_interest_paid) },
+    { label: 'Interest paid', value: inrInterest(debt, debt.total_interest_paid) },
     { label: 'Principal paid', value: inr(debt.total_principal_paid) },
     { label: 'Outstanding', value: inr(debt.outstanding_total) },
-    { label: 'Unpaid interest', value: inr(debt.unpaid_interest) },
-    { label: 'Monthly interest', value: inr(debt.current_monthly_interest) },
+    { label: 'Unpaid interest', value: inrInterest(debt, debt.unpaid_interest) },
+    { label: 'Monthly interest', value: inrInterest(debt, debt.current_monthly_interest) },
   ];
   if (debt.category) rows.push({ label: 'Category', value: debt.category });
   if (debt.instrument_tag) rows.push({ label: 'Tag', value: instrumentTagLabel(debt.instrument_tag) });
@@ -541,7 +541,7 @@ export default function HomeClient({ user }) {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="text-base font-semibold tracking-tight sensitive">{inrShort(debt.outstanding_total)}</p>
-                          <p className="text-[10.5px] text-ink-mute">{debt.interest_rate}% / mo</p>
+                          <p className="text-[10.5px] text-ink-mute">{rateLabel(debt)}</p>
                         </div>
                       </div>
                     </Link>
@@ -596,7 +596,7 @@ export default function HomeClient({ user }) {
                         </div>
                         <div className="flex justify-between text-[10.5px] text-ink-mute mt-1">
                           <span>{debt.category || 'Uncategorized'}{debt.priority != null ? ` · P${debt.priority}` : ''}</span>
-                          <span className="sensitive">{inrShort(debt.current_monthly_interest)}/mo</span>
+                          <span className="sensitive">{debt.no_interest ? 'No interest' : `${inrShort(debt.current_monthly_interest)}/mo`}</span>
                         </div>
                       </Link>
                     );
@@ -624,8 +624,8 @@ export default function HomeClient({ user }) {
                         <div className="flex-1 h-8 bg-paper-tint rounded-lg overflow-hidden relative">
                           <div className="fill-bar absolute inset-y-0 left-0 bg-sky-600/20 border-r-2 border-sky-600 rounded-lg" style={{ width: `${width}%` }} />
                           <div className="relative z-10 h-full px-2.5 flex items-center justify-between text-[11px]">
-                            <span className="text-sky-700 font-semibold">{debt.interest_rate}% / mo</span>
-                            <span className="font-semibold text-ink sensitive">{inrShort(debt.current_monthly_interest)}</span>
+                            <span className="text-sky-700 font-semibold">{rateLabel(debt)}</span>
+                            <span className="font-semibold text-ink sensitive">{inrInterest(debt, debt.current_monthly_interest, inrShort)}</span>
                           </div>
                         </div>
                       </Link>
@@ -713,18 +713,18 @@ export default function HomeClient({ user }) {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {interestRateGroups.map((group, index) => (
-                    <div key={group.rate} tabIndex={0} className="group relative rounded-xl border border-edge bg-paper-raised p-3 outline-none focus-visible:ring-2 focus-visible:ring-mint-600/30">
+                    <div key={group.key} tabIndex={0} className="group relative rounded-xl border border-edge bg-paper-raised p-3 outline-none focus-visible:ring-2 focus-visible:ring-mint-600/30">
                       <div className="flex items-start justify-between gap-1">
-                        <p className="text-lg font-semibold text-danger leading-tight">{formatRate(group.rate)}</p>
+                        <p className="text-lg font-semibold text-danger leading-tight">{group.noInterest ? 'NA' : formatRate(group.rate)}</p>
                         {index < 3 && <span className="text-[10px] font-semibold text-ink-mute">#{index + 1}</span>}
                       </div>
-                      <p className="text-xs font-medium mt-1"><span className="sensitive">{inrShort(group.totalMonthlyInterest)}</span><span className="text-ink-mute font-normal"> /mo</span></p>
+                      <p className="text-xs font-medium mt-1">{group.noInterest ? 'No interest' : <><span className="sensitive">{inrShort(group.totalMonthlyInterest)}</span><span className="text-ink-mute font-normal"> /mo</span></>}</p>
                       <p className="text-[10.5px] text-ink-mute mt-0.5">{group.debts.length} debt{group.debts.length !== 1 ? 's' : ''}</p>
                       <StructuredTooltip
                         title="From"
                         width={220}
-                        rows={group.debts.map((debt) => ({ label: debt.lender_name, value: `${inrShort(debt.current_monthly_interest)}/mo` }))}
-                        footer={`${group.debts.length} debt${group.debts.length !== 1 ? 's' : ''} at ${formatRate(group.rate)}`}
+                        rows={group.debts.map((debt) => ({ label: debt.lender_name, value: debt.no_interest ? 'NA' : `${inrShort(debt.current_monthly_interest)}/mo` }))}
+                        footer={`${group.debts.length} debt${group.debts.length !== 1 ? 's' : ''} ${group.noInterest ? 'with no interest' : `at ${formatRate(group.rate)}`}`}
                       />
                     </div>
                   ))}

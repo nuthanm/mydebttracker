@@ -83,7 +83,7 @@ export async function PATCH(req, { params }) {
     ]);
 
     const body = await req.json();
-    const { lender_name, principal, interest_rate, rate_effective_month, start_date, target_date, group_person_name, category, instrument_tag, priority, notes, status, emi_amount } = body;
+    const { lender_name, principal, interest_rate, rate_effective_month, start_date, target_date, group_person_name, category, instrument_tag, priority, notes, status, emi_amount, no_interest } = body;
 
     const existing = await sql`SELECT * FROM debts WHERE id = ${params.id} AND user_id = ${user.id} LIMIT 1`;
     if (!existing.length) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
@@ -127,7 +127,9 @@ export async function PATCH(req, { params }) {
     let effectiveDate = null;
     let rateHasChanged = false;
 
-    if (interest_rate !== undefined) {
+    if (no_interest === true) {
+      nextRate = 0;
+    } else if (interest_rate !== undefined) {
       effectiveDate = normalizeDate(rate_effective_month || new Date());
       if (!effectiveDate) {
         return NextResponse.json({ error: 'Provide a valid effective date for the new interest rate.' }, { status: 400 });
@@ -232,6 +234,18 @@ export async function PATCH(req, { params }) {
         WHERE id = ${params.id} AND user_id = ${user.id}
         RETURNING *
       `;
+    }
+
+    if (no_interest === true) {
+      // No interest covers the whole debt, so a single 0% rate replaces the history.
+      await sql`
+        INSERT INTO debt_rate_changes (debt_id, effective_month, interest_rate)
+        VALUES (${params.id}, ${firstInterestDate}, 0)
+        ON CONFLICT (debt_id, effective_month)
+        DO UPDATE SET interest_rate = EXCLUDED.interest_rate
+      `;
+      await sql`DELETE FROM debt_rate_changes WHERE debt_id = ${params.id} AND effective_month <> ${firstInterestDate}`;
+      return NextResponse.json({ debt: rows[0] });
     }
 
     if (openingRateMoves) {

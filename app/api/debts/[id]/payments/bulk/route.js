@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
+import { ensureOptionalPaymentDate } from '@/lib/debtInterest';
 import { BULK_PAYMENT_TYPES, MAX_BULK_PAYMENTS, parseFlexibleDate, toPaise } from '@/lib/bulkPayments';
 
 /** Records several entries in one statement: either all of them are saved or none. */
@@ -24,8 +25,8 @@ export async function POST(req, { params }) {
     for (const [index, payment] of payments.entries()) {
       const date = parseFlexibleDate(payment?.payment_date);
       const paise = toPaise(payment?.amount);
-      if (!date) return NextResponse.json({ error: `Row ${index + 1}: enter a valid date.` }, { status: 400 });
-      if (!BULK_PAYMENT_TYPES.includes(payment.payment_type)) {
+      if (payment?.payment_date && !date) return NextResponse.json({ error: `Row ${index + 1}: enter a valid date or leave it empty.` }, { status: 400 });
+      if (!BULK_PAYMENT_TYPES.includes(payment?.payment_type)) {
         return NextResponse.json({ error: `Row ${index + 1}: choose a valid entry type.` }, { status: 400 });
       }
       if (!(paise > 0)) return NextResponse.json({ error: `Row ${index + 1}: enter an amount above zero.` }, { status: 400 });
@@ -47,6 +48,8 @@ export async function POST(req, { params }) {
         { status: 400 }
       );
     }
+
+    if (entries.some((entry) => !entry.payment_date)) await ensureOptionalPaymentDate(sql);
 
     // created_at is spaced out so same-day entries keep the order they were listed in.
     await sql`

@@ -45,6 +45,7 @@ export default function NewDebtClient({ user }) {
     group_person_name: '',
     principal: '',
     interest_rate: '',
+    no_interest: false,
     start_date: new Date().toISOString().slice(0, 10),
     category: '',
     instrument_tag: '',
@@ -58,14 +59,15 @@ export default function NewDebtClient({ user }) {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const monthlyAmt = form.principal && form.interest_rate
-    ? monthlyInterest(parseFloat(form.principal) || 0, parseFloat(form.interest_rate) || 0)
+  const rate = form.no_interest ? '0' : form.interest_rate;
+  const monthlyAmt = form.principal && rate
+    ? monthlyInterest(parseFloat(form.principal) || 0, parseFloat(rate) || 0)
     : 0;
 
-  const emiMonths = form.emi_amount && form.principal && form.interest_rate
+  const emiMonths = form.emi_amount && form.principal && rate
     ? getMonthsToCloseWithEmi({
         principal: parseFloat(form.principal) || 0,
-        interestRate: parseFloat(form.interest_rate) || 0,
+        interestRate: parseFloat(rate) || 0,
         emiAmount: parseFloat(form.emi_amount) || 0,
       })
     : null;
@@ -82,7 +84,7 @@ export default function NewDebtClient({ user }) {
           lender_name: form.lender_name,
           group_person_name: form.group_person_name || undefined,
           principal: form.principal,
-          interest_rate: form.interest_rate,
+          interest_rate: rate,
           start_date: form.start_date,
           category: form.category || undefined,
           instrument_tag: form.instrument_tag || undefined,
@@ -132,8 +134,12 @@ export default function NewDebtClient({ user }) {
                   <input id="principal" type="number" inputMode="numeric" min="1" step="1" placeholder="50000" value={form.principal} onChange={e => set('principal', e.target.value)} required className="field-input" />
                 </div>
                 <div>
-                  <label className="field-label" htmlFor="rate">Monthly interest rate (%){req}</label>
-                  <input id="rate" type="number" inputMode="decimal" min="0" step="0.01" placeholder="2" value={form.interest_rate} onChange={e => set('interest_rate', e.target.value)} required className="field-input" />
+                  <label className="field-label" htmlFor="rate">Monthly interest rate (%){!form.no_interest && req}</label>
+                  <input id="rate" type={form.no_interest ? 'text' : 'number'} inputMode="decimal" min="0" step="0.01" placeholder="2" value={form.no_interest ? 'NA' : form.interest_rate} onChange={e => set('interest_rate', e.target.value)} disabled={form.no_interest} required className="field-input disabled:opacity-60" />
+                  <label className="inline-flex items-center gap-2 mt-2 text-xs text-ink-soft cursor-pointer select-none">
+                    <input type="checkbox" checked={form.no_interest} onChange={e => set('no_interest', e.target.checked)} />
+                    No interest on this debt
+                  </label>
                 </div>
                 <div>
                   <label className="field-label" htmlFor="start">Start date{req}</label>
@@ -197,8 +203,8 @@ export default function NewDebtClient({ user }) {
               <p className="text-lg font-semibold mt-2 truncate">{form.lender_name || 'New debt'}</p>
               <dl className="mt-3 text-sm divide-y divide-edge">
                 <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Borrowed</dt><dd className="font-semibold sensitive">{inr(principalNum)}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Monthly interest</dt><dd className="font-semibold text-danger sensitive">{inr(monthlyAmt)}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Yearly interest</dt><dd className="font-semibold text-danger sensitive">{inr(monthlyAmt * 12)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Monthly interest</dt><dd className="font-semibold text-danger sensitive">{form.no_interest ? 'NA' : inr(monthlyAmt)}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Yearly interest</dt><dd className="font-semibold text-danger sensitive">{form.no_interest ? 'NA' : inr(monthlyAmt * 12)}</dd></div>
                 {emiMonths != null && (
                   <div className="flex justify-between py-2"><dt className="text-ink-mute text-xs">Clears with EMI in</dt><dd className="font-semibold text-mint-600">{emiMonths} mo</dd></div>
                 )}

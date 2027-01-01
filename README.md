@@ -121,6 +121,7 @@ Sign Up                               Log In
 - **Notes** field for free-form context
 
 ### Interest tracking
+- **No interest** option for interest-free debts; their interest figures show as NA
 - Monthly interest accrues **from the month after the start date**
 - **Rate-change history** — if the rate changes over time, old months use the historical rate; changes can be dated in the future, and a mid-month change splits that month's interest by day
 - **Principal reduction** — partial principal payments reduce the base for future interest calculations
@@ -132,6 +133,7 @@ Sign Up                               Log In
   - **Principal payment** — reduces the outstanding principal
   - **Clearance payment** — marks the debt as fully paid
 - **Add many** — paste a table of past payments (GitHub, Excel, Google Sheets), review it, and save every row at once
+- **Optional dates** — leave a payment's date empty when you don't remember it; for interest it counts from the day it was recorded
 
 ### Dashboard & analytics
 - Total outstanding, monthly interest burn, total paid, unpaid interest at a glance

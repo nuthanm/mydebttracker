@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
+import { ensureOptionalPaymentDate } from '@/lib/debtInterest';
 
 export async function GET(req, { params }) {
   const user = await getCurrentUser();
@@ -13,7 +14,7 @@ export async function GET(req, { params }) {
   const payments = await sql`
     SELECT * FROM debt_payments
     WHERE debt_id = ${params.id}
-    ORDER BY payment_date DESC, created_at DESC
+    ORDER BY COALESCE(payment_date, created_at::date) DESC, created_at DESC
   `;
   return NextResponse.json({ payments });
 }
@@ -30,8 +31,8 @@ export async function POST(req, { params }) {
     const body = await req.json();
     const { payment_date, payment_type, amount, notes } = body;
 
-    if (!payment_date || !payment_type || !amount) {
-      return NextResponse.json({ error: 'payment_date, payment_type and amount are required.' }, { status: 400 });
+    if (!payment_type || !amount) {
+      return NextResponse.json({ error: 'payment_type and amount are required.' }, { status: 400 });
     }
     const validTypes = ['interest', 'principal', 'clearance', 'topup'];
     if (!validTypes.includes(payment_type)) {
@@ -42,10 +43,11 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: 'amount must be a positive number.' }, { status: 400 });
     }
 
-    // Insert payment
+    // Insert payment; the date is left empty when it is not known.
+    if (!payment_date) await ensureOptionalPaymentDate(sql);
     const rows = await sql`
       INSERT INTO debt_payments (debt_id, payment_date, payment_type, amount, notes)
-      VALUES (${params.id}, ${payment_date}, ${payment_type}, ${amountNum}, ${notes?.trim() || null})
+      VALUES (${params.id}, ${payment_date || null}, ${payment_type}, ${amountNum}, ${notes?.trim() || null})
       RETURNING *
     `;
 

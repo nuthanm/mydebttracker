@@ -99,7 +99,7 @@ CREATE INDEX IF NOT EXISTS idx_debts_user ON debts(user_id);
 CREATE TABLE IF NOT EXISTS debt_payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   debt_id UUID NOT NULL REFERENCES debts(id) ON DELETE CASCADE,
-  payment_date DATE NOT NULL,
+  payment_date DATE,            -- empty when the date is not known
   payment_type TEXT NOT NULL,   -- 'interest' | 'principal' | 'clearance' | 'topup'
   amount NUMERIC(14,2) NOT NULL,
   notes TEXT,
