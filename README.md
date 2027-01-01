@@ -131,6 +131,7 @@ Sign Up                               Log In
   - **Interest payment** — clears accrued monthly interest
   - **Principal payment** — reduces the outstanding principal
   - **Clearance payment** — marks the debt as fully paid
+- **Add many** — paste a table of past payments (GitHub, Excel, Google Sheets), review it, and save every row at once
 
 ### Dashboard & analytics
 - Total outstanding, monthly interest burn, total paid, unpaid interest at a glance

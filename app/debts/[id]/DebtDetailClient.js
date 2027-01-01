@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Shell from '@/components/Shell';
 import Icon from '@/components/Icon';
+import BulkPaymentForm from '@/components/BulkPaymentForm';
 import { toast } from '@/components/Toast';
 import { appConfirm } from '@/components/ConfirmDialog';
 import { exportDebtWorkbook } from '@/lib/export';
@@ -71,6 +72,7 @@ export default function DebtDetailClient({
 
   // Payment form
   const [showForm, setShowForm] = useState(false);
+  const [showBulk, setShowBulk] = useState(false);
   const [pForm, setPForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
     payment_type: 'interest',
@@ -91,6 +93,7 @@ export default function DebtDetailClient({
     lender_name: '',
     group_person_name: '',
     principal: '',
+    start_date: '',
     interest_rate: '',
     rate_effective_month: `${currentMonth}-01`,
     category: '',
@@ -124,6 +127,7 @@ export default function DebtDetailClient({
         lender_name: dr.debt.lender_name || '',
         group_person_name: dr.debt.group_person_name || '',
         principal: dr.debt.principal || '',
+        start_date: dr.debt.start_date?.slice(0, 10) || '',
         interest_rate: dr.debt.interest_rate ?? '',
         rate_effective_month: defaultRateDate(currentMonth, dr.debt.start_date),
         category: dr.debt.category || '',
@@ -247,6 +251,7 @@ export default function DebtDetailClient({
           lender_name: eForm.lender_name,
           group_person_name: eForm.group_person_name || null,
           principal: eForm.principal,
+          start_date: eForm.start_date,
           ...(rateEdited && {
             interest_rate: eForm.interest_rate,
             rate_effective_month: eForm.rate_effective_month,
@@ -453,9 +458,13 @@ via My Debt Tracker`;
 
           {!readOnly && (
             <div className="flex items-center gap-2 flex-wrap shrink-0">
-              <button onClick={() => { setShowForm(v => !v); setShowEdit(false); }} className="btn-primary btn-md" aria-expanded={showForm}>
+              <button onClick={() => { setShowForm(v => !v); setShowEdit(false); setShowBulk(false); }} className="btn-primary btn-md" aria-expanded={showForm}>
                 <Icon name={showForm ? 'x' : 'plus'} size={15} strokeWidth={2.2} />
                 {showForm ? 'Close' : 'Record entry'}
+              </button>
+              <button onClick={() => { setShowBulk(v => !v); setShowForm(false); setShowEdit(false); }} className="btn-ghost btn-md" aria-expanded={showBulk}>
+                <Icon name={showBulk ? 'x' : 'rows'} size={15} />
+                {showBulk ? 'Close' : 'Add many'}
               </button>
               {debt.status === 'active' && (
                 <button onClick={handleMarkCleared} className="btn-ghost btn-md">
@@ -463,7 +472,7 @@ via My Debt Tracker`;
                 </button>
               )}
               <div className="flex items-center gap-1.5" role="group" aria-label="More actions">
-                <button onClick={() => { setShowEdit(v => !v); setShowForm(false); }} className="icon-btn" title="Edit debt" aria-label="Edit debt" aria-expanded={showEdit}>
+                <button onClick={() => { setShowEdit(v => !v); setShowForm(false); setShowBulk(false); }} className="icon-btn" title="Edit debt" aria-label="Edit debt" aria-expanded={showEdit}>
                   <Icon name="edit" size={16} />
                 </button>
                 <button onClick={handleShare} className="icon-btn" title="Share as image" aria-label="Share as image">
@@ -570,7 +579,7 @@ via My Debt Tracker`;
 
               <div>
                 <label className="field-label" htmlFor="p-amount">Amount (₹)<span className="text-danger ml-0.5">*</span></label>
-                <input id="p-amount" type="number" inputMode="numeric" min="1" step="1"
+                <input id="p-amount" type="number" inputMode="decimal" min="0.01" step="0.01"
                   placeholder={inrRaw(monthly)}
                   value={pForm.amount}
                   onChange={e => setP('amount', e.target.value)} required className="field-input" />
@@ -604,6 +613,16 @@ via My Debt Tracker`;
           </form>
         )}
 
+        {/* ── Bulk entry form ── */}
+        {!readOnly && showBulk && (
+          <BulkPaymentForm
+            debtId={debtId}
+            currentPrincipal={debt.current_principal}
+            onSaved={() => { setShowBulk(false); loadData(); }}
+            onCancel={() => setShowBulk(false)}
+          />
+        )}
+
         {/* ── Edit form ── */}
         {!readOnly && showEdit && (
           <form onSubmit={handleEditSubmit} className="card card-pad space-y-4 animate-pop-in">
@@ -622,13 +641,18 @@ via My Debt Tracker`;
                 <input id="e-principal" type="number" inputMode="decimal" min="0.01" step="0.01" value={eForm.principal} onChange={e => setE('principal', e.target.value)} required className="field-input" />
               </div>
               <div>
+                <label className="field-label" htmlFor="e-start">Start date<span className="text-danger ml-0.5">*</span></label>
+                <input id="e-start" type="date" value={eForm.start_date} onChange={e => setE('start_date', e.target.value)} required className="field-input" />
+                <p className="field-hint">When you borrowed. Interest is recalculated from the month after this.</p>
+              </div>
+              <div>
                 <label className="field-label" htmlFor="e-rate">Monthly interest rate (%)<span className="text-danger ml-0.5">*</span></label>
                 <input id="e-rate" type="number" inputMode="decimal" min="0" step="0.01" value={eForm.interest_rate} onChange={e => setE('interest_rate', e.target.value)} required className="field-input" />
               </div>
               <div>
                 <label className="field-label" htmlFor="e-rate-from">New rate effective from</label>
-                <input id="e-rate-from" type="date" value={eForm.rate_effective_month} min={debt?.start_date?.slice(0, 10)} required onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
-                <p className="field-hint">Past or future date. Older pending interest stays unchanged.</p>
+                <input id="e-rate-from" type="date" value={eForm.rate_effective_month} required onChange={e => setE('rate_effective_month', e.target.value)} className="field-input" />
+                <p className="field-hint">Any past or future date. A date before the debt started applies from the start.</p>
                 {debt?.upcoming_rate_change && (
                   <p className="field-hint">Scheduled: {debt.upcoming_rate_change.interest_rate}% from {fmtDate(debt.upcoming_rate_change.effective_date)}</p>
                 )}

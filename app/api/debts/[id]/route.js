@@ -83,7 +83,7 @@ export async function PATCH(req, { params }) {
     ]);
 
     const body = await req.json();
-    const { lender_name, principal, interest_rate, rate_effective_month, target_date, group_person_name, category, instrument_tag, priority, notes, status, emi_amount } = body;
+    const { lender_name, principal, interest_rate, rate_effective_month, start_date, target_date, group_person_name, category, instrument_tag, priority, notes, status, emi_amount } = body;
 
     const existing = await sql`SELECT * FROM debts WHERE id = ${params.id} AND user_id = ${user.id} LIMIT 1`;
     if (!existing.length) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
@@ -111,6 +111,16 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: 'emi_amount must be a positive number.' }, { status: 400 });
     }
 
+    const nextStartDate = start_date !== undefined ? normalizeDate(start_date) : normalizeDate(debt.start_date);
+    if (!nextStartDate) {
+      return NextResponse.json({ error: 'Provide a valid start date.' }, { status: 400 });
+    }
+    const updatedDebt = { ...debt, start_date: nextStartDate };
+    const previousFirstInterestDate = normalizeDate(getFirstInterestMonth(debt.start_date));
+    const firstInterestDate = normalizeDate(getFirstInterestMonth(nextStartDate));
+    // The opening rate moves with an earlier start, so it isn't left behind as a later change.
+    const openingRateMoves = firstInterestDate < previousFirstInterestDate;
+
     // `nextRate` is the rate in effect today; a future-dated change is only
     // stored in the rate history until its date arrives.
     let nextRate = currentRate;
@@ -123,18 +133,9 @@ export async function PATCH(req, { params }) {
         return NextResponse.json({ error: 'Provide a valid effective date for the new interest rate.' }, { status: 400 });
       }
 
-      const startDate = normalizeDate(debt.start_date);
-      if (startDate && effectiveDate < startDate) {
-        return NextResponse.json(
-          { error: `Effective date cannot be earlier than ${startDate}.` },
-          { status: 400 }
-        );
-      }
-
       // Interest starts the month after the debt starts, so an earlier change
       // replaces the opening rate.
-      const firstInterestDate = normalizeDate(getFirstInterestMonth(debt.start_date));
-      if (firstInterestDate && effectiveDate < firstInterestDate) effectiveDate = firstInterestDate;
+      if (effectiveDate < firstInterestDate) effectiveDate = firstInterestDate;
 
       const history = await sql`
         SELECT effective_month::text AS effective_month, interest_rate, created_at
@@ -142,12 +143,16 @@ export async function PATCH(req, { params }) {
         WHERE debt_id = ${params.id}
       `;
       const rateChanges = history.length
-        ? history
-        : [{ effective_month: firstInterestDate || effectiveDate, interest_rate: currentRate }];
+        ? history.map((change) => (
+            openingRateMoves && change.effective_month === previousFirstInterestDate
+              ? { ...change, effective_month: firstInterestDate }
+              : change
+          ))
+        : [{ effective_month: firstInterestDate, interest_rate: currentRate }];
 
-      rateHasChanged = getDebtRateOnDate({ debt, rateChanges, date: effectiveDate }) !== requestedRate;
+      rateHasChanged = getDebtRateOnDate({ debt: updatedDebt, rateChanges, date: effectiveDate }) !== requestedRate;
       nextRate = getDebtRateOnDate({
-        debt,
+        debt: updatedDebt,
         rateChanges: rateHasChanged
           ? [
               ...rateChanges.filter((change) => change.effective_month !== effectiveDate),
@@ -198,6 +203,7 @@ export async function PATCH(req, { params }) {
           principal     = ${principalNum},
           current_principal = ${currentPrincipalValue},
           interest_rate = ${nextRate},
+          start_date    = ${nextStartDate},
           target_date   = ${target_date !== undefined ? (target_date || null) : debt.target_date},
           group_person_name = ${nextGroupPersonName},
           category      = ${nextCategory},
@@ -214,6 +220,7 @@ export async function PATCH(req, { params }) {
         UPDATE debts SET
           lender_name   = ${lender_name?.trim() ?? debt.lender_name},
           interest_rate = ${nextRate},
+          start_date    = ${nextStartDate},
           target_date   = ${target_date !== undefined ? (target_date || null) : debt.target_date},
           group_person_name = ${nextGroupPersonName},
           category      = ${nextCategory},
@@ -227,8 +234,20 @@ export async function PATCH(req, { params }) {
       `;
     }
 
+    if (openingRateMoves) {
+      await sql`
+        UPDATE debt_rate_changes rc SET effective_month = ${firstInterestDate}
+        WHERE rc.debt_id = ${params.id}
+          AND rc.effective_month = ${previousFirstInterestDate}
+          AND NOT EXISTS (
+            SELECT 1 FROM debt_rate_changes o
+            WHERE o.debt_id = rc.debt_id AND o.effective_month < rc.effective_month
+          )
+      `;
+    }
+
     if (rateHasChanged) {
-      await ensureInitialRateChange(sql, debt);
+      await ensureInitialRateChange(sql, updatedDebt);
       await sql`
         INSERT INTO debt_rate_changes (debt_id, effective_month, interest_rate)
         VALUES (${params.id}, ${effectiveDate}, ${requestedRate})
